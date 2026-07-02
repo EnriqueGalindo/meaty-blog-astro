@@ -1,0 +1,276 @@
+---
+// Subscribe dialog (E4 / MEAT-31).
+//
+// A click-triggered modal (native <dialog>) holding the newsletter signup form —
+// NEVER an auto-popup (opens only when a [data-subscribe-open] control, e.g. the
+// header nav, is clicked). Rendered once in BaseLayout so every page's nav button
+// can open the same dialog.
+//
+// Submits same-origin to /api/subscribe (E2) via fetch, with pending/success/
+// already/invalid/error states. Explicit consent (required checkbox) + a privacy
+// notice at the point of collection. Self-serve unsubscribe/delete is E5; for now
+// the notice points to a contact address.
+---
+
+<dialog id="subscribe-dialog" class="subscribe" aria-labelledby="subscribe-title">
+  <form class="subscribe__card" novalidate>
+    <button
+      type="button"
+      class="subscribe__close"
+      data-subscribe-close
+      aria-label="Close"
+    >
+      &times;
+    </button>
+
+    <h2 id="subscribe-title" class="subscribe__title">Get new posts by email</h2>
+    <p class="subscribe__pitch">
+      Occasional posts on data engineering, self-hosting, and getting into the meat of
+      it. No spam, ever.
+    </p>
+
+    <div class="subscribe__field">
+      <label class="subscribe__label" for="subscribe-email">Email</label>
+      <input
+        id="subscribe-email"
+        class="subscribe__input"
+        type="email"
+        name="email"
+        required
+        autocomplete="email"
+        inputmode="email"
+        placeholder="you@example.com"
+      />
+    </div>
+
+    <label class="subscribe__consent">
+      <input type="checkbox" name="consent" required />
+      <span>I agree to receive occasional emails and can unsubscribe anytime.</span>
+    </label>
+
+    <button type="submit" class="subscribe__submit" data-subscribe-submit>Subscribe</button>
+
+    <p class="subscribe__status" data-subscribe-status role="status" aria-live="polite"></p>
+
+    <p class="subscribe__privacy">
+      Email only — stored on our own infrastructure, never sold or shared. To
+      unsubscribe or delete your data, email
+      <a href="mailto:egalindo@meaty.blog">egalindo@meaty.blog</a>.
+    </p>
+  </form>
+</dialog>
+
+<script>
+  const dialog = document.getElementById('subscribe-dialog') as HTMLDialogElement | null;
+  if (dialog) {
+    const form = dialog.querySelector('form') as HTMLFormElement;
+    const emailInput = dialog.querySelector('#subscribe-email') as HTMLInputElement;
+    const submitBtn = dialog.querySelector('[data-subscribe-submit]') as HTMLButtonElement;
+    const statusEl = dialog.querySelector('[data-subscribe-status]') as HTMLParagraphElement;
+
+    const setStatus = (msg: string, kind: string) => {
+      statusEl.textContent = msg;
+      statusEl.dataset.kind = kind;
+    };
+
+    // Open from any trigger (e.g. the header nav button). Never auto-opens.
+    document.querySelectorAll('[data-subscribe-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        form.reset();
+        setStatus('', '');
+        submitBtn.disabled = false;
+        dialog.showModal();
+        emailInput.focus();
+      });
+    });
+
+    // Close: the × button, and clicking the backdrop (the dialog element itself).
+    dialog
+      .querySelectorAll('[data-subscribe-close]')
+      .forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      submitBtn.disabled = true;
+      setStatus('Signing you up…', 'pending');
+      try {
+        const res = await fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailInput.value.trim(), source: 'nav-modal' }),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setStatus(
+            data.already
+              ? "You're already on the list — thanks!"
+              : "You're in! New posts will land in your inbox.",
+            'success',
+          );
+          form.reset();
+        } else if (res.status === 400) {
+          setStatus('Please enter a valid email address.', 'error');
+          submitBtn.disabled = false;
+        } else {
+          setStatus('Something went wrong. Please try again.', 'error');
+          submitBtn.disabled = false;
+        }
+      } catch {
+        setStatus('Network error — please try again.', 'error');
+        submitBtn.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .subscribe {
+    width: min(92vw, 26rem);
+    padding: 0;
+    border: var(--border-rule) solid var(--color-text);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-block);
+  }
+  .subscribe::backdrop {
+    background: rgba(31, 23, 18, 0.55); /* --c-counter, dimmed */
+  }
+
+  .subscribe__card {
+    position: relative;
+    padding: var(--space-6) var(--space-6) var(--space-5);
+  }
+
+  .subscribe__close {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-3);
+    padding: var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: var(--fs-h2);
+    line-height: 1;
+    cursor: pointer;
+  }
+  .subscribe__close:hover {
+    color: var(--color-text);
+  }
+
+  .subscribe__title {
+    margin: 0 var(--space-5) 0 0;
+    font-family: var(--font-serif);
+    font-weight: var(--fw-bold);
+    font-size: var(--fs-h3);
+    line-height: var(--lh-snug);
+    color: var(--color-text);
+  }
+  .subscribe__pitch {
+    margin: var(--space-2) 0 var(--space-5);
+    font-family: var(--font-serif);
+    font-size: var(--fs-small);
+    line-height: var(--lh-normal);
+    color: var(--color-text-muted);
+  }
+
+  .subscribe__label {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-family: var(--font-mono);
+    font-size: var(--fs-meta);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  .subscribe__input {
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    font-family: var(--font-serif);
+    font-size: var(--fs-body);
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: var(--border-rule) solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+  .subscribe__input:focus {
+    border-color: var(--color-accent);
+  }
+
+  .subscribe__consent {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    margin: var(--space-4) 0;
+    font-family: var(--font-serif);
+    font-size: var(--fs-small);
+    line-height: var(--lh-normal);
+    color: var(--color-text);
+  }
+  .subscribe__consent input {
+    margin-top: 0.25em;
+    accent-color: var(--color-accent);
+    flex: 0 0 auto;
+  }
+
+  .subscribe__submit {
+    width: 100%;
+    padding: var(--space-3) var(--space-5);
+    font-family: var(--font-sign);
+    font-weight: var(--fw-bold);
+    font-size: var(--fs-small);
+    letter-spacing: var(--tracking-sign);
+    text-transform: uppercase;
+    color: var(--color-on-accent);
+    background: var(--color-accent);
+    border: var(--border-rule) solid var(--color-text);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-block-ink);
+    cursor: pointer;
+    transition: transform var(--duration) var(--ease);
+  }
+  .subscribe__submit:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+  }
+  .subscribe__submit:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+  .subscribe__submit:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .subscribe__status {
+    margin: var(--space-3) 0 0;
+    min-height: 1.25em;
+    font-family: var(--font-mono);
+    font-size: var(--fs-meta);
+  }
+  .subscribe__status[data-kind='pending'] {
+    color: var(--color-text-muted);
+  }
+  .subscribe__status[data-kind='success'] {
+    color: var(--color-accent-alt);
+  }
+  .subscribe__status[data-kind='error'] {
+    color: var(--color-accent);
+  }
+
+  .subscribe__privacy {
+    margin: var(--space-4) 0 0;
+    font-size: var(--fs-small);
+    line-height: var(--lh-normal);
+    color: var(--color-text-muted);
+  }
+  .subscribe__privacy a {
+    color: var(--color-accent);
+  }
+</style>

@@ -9,8 +9,9 @@
 // once via aria-label, with the stamp aria-hidden. The stamp is inlined so its
 // live Oswald <textPath> renders with the loaded webfont.
 //
-// About/Subscribe have no pages yet, so they render as non-interactive
-// placeholders (no dead links) until those cards land.
+// About links to /about (MEAT-47); Subscribe opens the signup dialog (E4/MEAT-31,
+// SubscribeDialog rendered in BaseLayout) — a click-triggered modal, never an
+// auto-popup.
 import { site } from '../config/site';
 
 const path = Astro.url.pathname;
@@ -53,7 +54,7 @@ const isAbout = path === '/about' || path === '/about/';
     <nav class="site-header__nav" aria-label="Primary">
       <a href="/" aria-current={isHome ? 'page' : undefined}>Posts</a>
       <a href="/about" aria-current={isAbout ? 'page' : undefined}>About</a>
-      <span class="site-header__soon" title="Coming soon">Subscribe</span>
+      <button type="button" class="site-header__subscribe" data-subscribe-open>Subscribe</button>
     </nav>
   </div>
 </header>
@@ -131,7 +132,7 @@ const isAbout = path === '/about' || path === '/about/';
     gap: var(--space-5);
   }
   .site-header__nav a,
-  .site-header__soon {
+  .site-header__subscribe {
     font-family: var(--font-sign);
     font-weight: var(--fw-semibold);
     font-size: var(--fs-small);
@@ -151,9 +152,17 @@ const isAbout = path === '/about' || path === '/about/';
     color: var(--color-accent);
     text-decoration: underline;
   }
-  /* Placeholder items — present but not yet linked (no pages exist). */
-  .site-header__soon {
-    cursor: default;
+  /* Subscribe opens the signup dialog (E4 / MEAT-31); styled to match nav links. */
+  .site-header__subscribe {
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .site-header__subscribe:hover,
+  .site-header__subscribe:focus-visible {
+    color: var(--color-accent);
+    text-decoration: underline;
   }
 
   @media (max-width: 30rem) {
