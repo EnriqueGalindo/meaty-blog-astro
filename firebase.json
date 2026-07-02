@@ -30,10 +30,20 @@
         "destination": "/posts/four-hour-workday-is-misguided/",
         "type": 301
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/api/subscribe",
+        "function": "subscribe"
+      }
     ]
   },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20"
   }
 }
