@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Subscribers data layer — fully locked down (MEAT-28 / E1).
+//
+// DENY ALL client access. Every path below is unreadable and unwritable from any
+// browser / client SDK. The `subscribers` collection is written ONLY by the
+// server-side subscribe function via the Firebase Admin SDK (E2 / MEAT-29), which
+// bypasses these rules entirely. There is no client-facing read or write path.
+//
+// ── `subscribers` document contract (owned here; written by E2) ──────────────
+//   collection: subscribers
+//   doc ID:     normalized email — lowercased + trimmed (natural dedupe key)
+//   fields:
+//     email      string   — the normalized email (mirrors the doc ID)
+//     status     string   — 'pending' | 'confirmed' | 'unsubscribed'
+//                           (double opt-in lands in E5; collect-only MVP may
+//                            write 'confirmed' directly — decided at E2/E5)
+//     source     string   — where the signup came from (e.g. 'inline-form',
+//                           a post slug) — part of the consent record
+//     createdAt  timestamp — server timestamp of first signup
+//     consentAt  timestamp — server timestamp consent was given (== createdAt
+//                           for single opt-in; set at confirm for double opt-in)
+//   Minimal PII by design (no IP / no name) for privacy (E4 owns consent copy).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
