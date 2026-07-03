@@ -104,7 +104,8 @@ import { site } from '../config/site';
       if (recaptchaRequested || !siteKey) return;
       recaptchaRequested = true;
       const s = document.createElement('script');
-      s.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
+      // Enterprise client (matches the Enterprise key + server createAssessment).
+      s.src = `https://www.google.com/recaptcha/enterprise.js?render=${siteKey}`;
       s.async = true;
       document.head.appendChild(s);
     };
@@ -113,10 +114,10 @@ import { site } from '../config/site';
     // then rejects, which is the fail-closed behavior we want).
     const getToken = (): Promise<string> =>
       new Promise((resolve) => {
-        const gr = (window as any).grecaptcha;
-        if (!siteKey || !gr) return resolve('');
-        gr.ready(() => {
-          gr.execute(siteKey, { action: 'subscribe' }).then(resolve, () => resolve(''));
+        const ent = (window as any).grecaptcha?.enterprise;
+        if (!siteKey || !ent) return resolve('');
+        ent.ready(() => {
+          ent.execute(siteKey, { action: 'subscribe' }).then(resolve, () => resolve(''));
         });
       });
 
