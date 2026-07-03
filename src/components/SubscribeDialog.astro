@@ -9,10 +9,17 @@
 // Submits same-origin to /api/subscribe (E2) via fetch, with pending/success/
 // already/invalid/error states. Explicit consent (required checkbox) + a privacy
 // notice at the point of collection. Self-serve unsubscribe/delete is E5; for now
-// the notice points to a contact address.
+// the notice points to a contact address. Bot protection (E3/MEAT-30): a hidden
+// honeypot field + a reCAPTCHA v3 token, both sent to the endpoint for scoring.
+import { site } from '../config/site';
 ---
 
-<dialog id="subscribe-dialog" class="subscribe" aria-labelledby="subscribe-title">
+<dialog
+  id="subscribe-dialog"
+  class="subscribe"
+  aria-labelledby="subscribe-title"
+  data-site-key={site.recaptchaSiteKey}
+>
   <form class="subscribe__card" novalidate>
     <button
       type="button"
@@ -43,6 +50,13 @@
       />
     </div>
 
+    {/* Honeypot — hidden from real users; bots that fill it get silently dropped. */}
+    <div class="subscribe__hp" aria-hidden="true">
+      <label>Leave this field empty
+        <input type="text" name="website" tabindex="-1" autocomplete="off" />
+      </label>
+    </div>
+
     <label class="subscribe__consent">
       <input type="checkbox" name="consent" required />
       <span>I agree to receive occasional emails and can unsubscribe anytime.</span>
@@ -57,6 +71,14 @@
       unsubscribe or delete your data, email
       <a href="mailto:egalindo@meaty.blog">egalindo@meaty.blog</a>.
     </p>
+
+    <p class="subscribe__legal">
+      This site is protected by reCAPTCHA and the Google
+      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+      and
+      <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a>
+      apply.
+    </p>
   </form>
 </dialog>
 
@@ -65,17 +87,43 @@
   if (dialog) {
     const form = dialog.querySelector('form') as HTMLFormElement;
     const emailInput = dialog.querySelector('#subscribe-email') as HTMLInputElement;
+    const hpInput = dialog.querySelector('input[name="website"]') as HTMLInputElement | null;
     const submitBtn = dialog.querySelector('[data-subscribe-submit]') as HTMLButtonElement;
     const statusEl = dialog.querySelector('[data-subscribe-status]') as HTMLParagraphElement;
+    const siteKey = dialog.dataset.siteKey || '';
 
     const setStatus = (msg: string, kind: string) => {
       statusEl.textContent = msg;
       statusEl.dataset.kind = kind;
     };
 
+    // Lazy-load reCAPTCHA v3 once, when the dialog is first opened (keeps it off
+    // pages where nobody subscribes).
+    let recaptchaRequested = false;
+    const loadRecaptcha = () => {
+      if (recaptchaRequested || !siteKey) return;
+      recaptchaRequested = true;
+      const s = document.createElement('script');
+      s.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
+      s.async = true;
+      document.head.appendChild(s);
+    };
+
+    // Resolve a fresh reCAPTCHA token (empty string if it can't run — the server
+    // then rejects, which is the fail-closed behavior we want).
+    const getToken = (): Promise<string> =>
+      new Promise((resolve) => {
+        const gr = (window as any).grecaptcha;
+        if (!siteKey || !gr) return resolve('');
+        gr.ready(() => {
+          gr.execute(siteKey, { action: 'subscribe' }).then(resolve, () => resolve(''));
+        });
+      });
+
     // Open from any trigger (e.g. the header nav button). Never auto-opens.
     document.querySelectorAll('[data-subscribe-open]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        loadRecaptcha();
         form.reset();
         setStatus('', '');
         submitBtn.disabled = false;
@@ -101,10 +149,16 @@
       submitBtn.disabled = true;
       setStatus('Signing you up…', 'pending');
       try {
+        const recaptchaToken = await getToken();
         const res = await fetch('/api/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: emailInput.value.trim(), source: 'nav-modal' }),
+          body: JSON.stringify({
+            email: emailInput.value.trim(),
+            source: 'nav-modal',
+            website: hpInput ? hpInput.value : '',
+            recaptchaToken,
+          }),
         });
         if (res.ok) {
           const data = await res.json().catch(() => ({}));
@@ -117,6 +171,12 @@
           form.reset();
         } else if (res.status === 400) {
           setStatus('Please enter a valid email address.', 'error');
+          submitBtn.disabled = false;
+        } else if (res.status === 429) {
+          setStatus('Too many attempts — please try again shortly.', 'error');
+          submitBtn.disabled = false;
+        } else if (res.status === 403) {
+          setStatus("Couldn't verify you're human — please try again.", 'error');
           submitBtn.disabled = false;
         } else {
           setStatus('Something went wrong. Please try again.', 'error');
@@ -272,5 +332,25 @@
   }
   .subscribe__privacy a {
     color: var(--color-accent);
+  }
+
+  .subscribe__legal {
+    margin: var(--space-2) 0 0;
+    font-size: 0.6875rem;
+    line-height: var(--lh-normal);
+    color: var(--color-text-muted);
+  }
+  .subscribe__legal a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  /* Honeypot — pushed off-screen (not display:none, which some bots skip). */
+  .subscribe__hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
 </style>

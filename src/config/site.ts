@@ -18,6 +18,8 @@ export interface SiteConfig {
   keywords: readonly string[];
   /** Canonical origin; mirrors Astro `site` in astro.config.mjs. */
   url: string;
+  /** Public reCAPTCHA v3 site key (safe to embed) — used by the subscribe form. */
+  recaptchaSiteKey: string;
   /** "EST." year shown in the brand lockup. */
   est: number;
   author: {
@@ -40,6 +42,7 @@ export const site: SiteConfig = {
     'Data engineering, self-hosting, and taking back control of your data — getting into the meat of it.',
   keywords: ['data engineering', 'self-hosting', 'home lab', 'data ownership', 'privacy', 'databricks'],
   url: 'https://meaty.blog',
+  recaptchaSiteKey: '6LdbrkEtAAAAAO2xnu-9eE1OObPHm4Q6Trj7PYIp', // gitleaks:allow — public site key
   est: 2022,
   author: {
     name: 'Enrique Galindo',
