@@ -324,5 +324,19 @@
     "referencedBy": [],
     "demoRefsOnly": [],
     "status": "orphaned"
+  },
+  {
+    "id": "dashboards-dont-get-gold-tables-hero",
+    "filename": "dashboards-dont-get-gold-tables-hero.png",
+    "title": "Dashboards Don't Get Gold Tables — OG hero",
+    "description": "",
+    "alt": "Medallion architecture layers with the gold layer highlighted above silver and bronze",
+    "contentType": "image/png",
+    "bytes": 100649,
+    "referencedBy": [
+      "hero:Dashboards Don't Get Gold Tables"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
   }
 ]
