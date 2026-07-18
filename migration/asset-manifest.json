@@ -338,5 +338,19 @@
     ],
     "demoRefsOnly": [],
     "status": "referenced"
+  },
+  {
+    "id": "gold-views-with-dbt-hero",
+    "filename": "gold-views-with-dbt-hero.png",
+    "title": "How I Build Gold Views with dbt — OG hero",
+    "description": "",
+    "alt": "A silver source feeding a gold view in dbt, with a passing grain test",
+    "contentType": "image/png",
+    "bytes": 103444,
+    "referencedBy": [
+      "hero:How I Build Gold Views with dbt"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
   }
 ]
