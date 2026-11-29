@@ -352,5 +352,19 @@
     ],
     "demoRefsOnly": [],
     "status": "referenced"
+  },
+  {
+    "id": "jima-2-bit-models-16gb-mac-hero",
+    "filename": "jima-2-bit-models-16gb-mac-hero.png",
+    "title": "Jima: Two 2-Bit Models for a 16 GB Mac — OG hero",
+    "description": "",
+    "alt": "Qwen3.8-27B at 2.00 bits per weight and 10.04 GiB becoming Jima-27B at 8.86 GiB, which passes 144 of 168 AppWorld tasks",
+    "contentType": "image/png",
+    "bytes": 189200,
+    "referencedBy": [
+      "hero:Jima: Two 2-Bit Models for a 16 GB Mac"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
   }
 ]
