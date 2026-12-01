@@ -15,6 +15,7 @@
     "astro": "astro",
     "test": "node --test \"scripts/**/*.test.mjs\"",
     "social:check": "node scripts/social/check-drafts.mjs",
+    "social:publish": "node scripts/social/publish-cli.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {

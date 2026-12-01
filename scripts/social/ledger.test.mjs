@@ -9,37 +9,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Storage } from '@google-cloud/storage';
 import { createLedger, gcsStore, LedgerError, LedgerConflict } from './ledger.mjs';
+import { memoryStore } from './testing.mjs';
 
 const SLUG = 'my-post';
 const FIXED = new Date('2026-12-01T12:00:00.000Z');
-
-/** In-memory store: generation bumps on every write; stale writes conflict. */
-function memoryStore() {
-  const objects = new Map(); // name -> { body, generation }
-  let counter = 0;
-  const store = {
-    objects,
-    /** Called once before the next write lands — lets a test interleave a rival. */
-    beforeNextWrite: null,
-    describe: (name) => `memory://${name}`,
-    async read(name) {
-      const o = objects.get(name);
-      return o ? { ...o } : null;
-    },
-    async write(name, body, generation) {
-      if (store.beforeNextWrite) {
-        const hook = store.beforeNextWrite;
-        store.beforeNextWrite = null;
-        await hook();
-      }
-      const current = objects.get(name)?.generation ?? null;
-      if (current !== generation) throw new LedgerConflict();
-      counter += 1;
-      objects.set(name, { body, generation: String(counter) });
-    },
-  };
-  return store;
-}
 
 const ledgerOn = (store, opts = {}) => createLedger({ store, now: () => FIXED, ...opts });
 
