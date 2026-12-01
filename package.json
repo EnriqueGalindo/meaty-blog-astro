@@ -13,6 +13,8 @@
     "check": "node scripts/sync-content.mjs --if-missing && astro check",
     "preview": "astro preview",
     "astro": "astro",
+    "test": "node --test \"scripts/**/*.test.mjs\"",
+    "social:check": "node scripts/social/check-drafts.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {

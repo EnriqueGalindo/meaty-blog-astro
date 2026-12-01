@@ -1,0 +1,45 @@
+# Social draft for /posts/jima-2-bit-models-16gb-mac/ (format: scripts/social/README.md).
+# Hand-written example for SOCIAL-9. Not approved: edit the copy, then set
+# `approved: true` when it says what you want said.
+approved: false
+
+platforms:
+  bluesky:
+    text: |
+      How much model fits on a 16 GB Mac?
+
+      I took two published 2-bit models and made each smaller without re-quantizing. Jima-27B is 8.86 GiB and passes 144 of 168 AppWorld tasks, against 145 for the file I started from.
+
+      One caveat: none of it has run on a real 16 GB Mac yet.
+
+  threads:
+    text: |
+      How much model can you fit on a 16 GB Mac?
+
+      I spent a week on that and came out with two models, each under 9 GiB. Neither was re-quantized: I removed or shrank parts and left every other byte alone.
+
+      Jima-27B is 8.86 GiB and passes 144 of 168 AppWorld tasks, against 145 for the file I started from.
+
+      One caveat: nothing here has run on a real 16 GB Mac yet. Every number comes from a 128 GB machine.
+
+  x:
+    text: |
+      Two 2-bit models for a 16 GB Mac, each under 9 GiB, made smaller without re-quantizing.
+
+      Jima-27B passes 144 of 168 AppWorld tasks, against 145 for the file I started from.
+
+      Caveat: nothing has run on a real 16 GB Mac yet.
+
+  linkedin:
+    text: |
+      How much model can you fit on a 16 GB Mac?
+
+      I spent a week on that question and came out with two models, each under 9 GiB, that I am calling Jima.
+
+      My claim is narrow. You can take a 2-bit model someone else has published and make it about a gigabyte or two smaller by removing and shrinking parts, with no new quantization. On task tests the cost ranged from nothing I could measure on the 27B to about 5 points on the 35B.
+
+      Jima-27B is 8.86 GiB and passes 144 of 168 tasks on the AppWorld agent benchmark, against 145 for the file I started from.
+
+      One caveat belongs at the top: nothing here has run on a real 16 GB Mac. Every number comes from a 128 GB M5 Max, including the runs where I made it imitate a 16 GB machine.
+
+      The models, the engine fork, the scripts and the lab notebook are all public.

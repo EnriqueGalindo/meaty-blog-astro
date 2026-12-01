@@ -45,6 +45,13 @@ jobs:
         run: corepack enable
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
+      # Unit tests + social draft validation (SOCIAL-9). Neither needs GCS: the
+      # tests are self-contained and drafts are committed. `social:check` skips
+      # its "slug matches a post" check here because content is not synced yet.
+      - name: Unit tests
+        run: pnpm test
+      - name: Validate social drafts
+        run: pnpm social:check
       # Type/diagnostic gate. Runs the content loader (needs ADC, set up above),
       # so it stays in this job after auth + install. Fails fast before the build
       # to catch type regressions that `astro build` would not (MEAT-18).
