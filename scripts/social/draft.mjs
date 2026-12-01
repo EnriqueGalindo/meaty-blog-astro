@@ -17,7 +17,7 @@ import { PLATFORMS, countGraphemes } from './platforms.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DRAFTS_DIR = join(ROOT, 'social');
 
-const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TOP_LEVEL_FIELDS = ['approved', 'platforms'];
 const PLATFORM_FIELDS = ['text'];
 

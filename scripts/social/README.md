@@ -1,8 +1,8 @@
 # Social drafts
 
 Tooling for sharing blog posts on social platforms (Jira project **SOCIAL**).
-So far this covers the draft file and its loader (SOCIAL-9); publishing comes in
-later cards.
+So far this covers the draft file and its loader (SOCIAL-9) and the ledger of
+what has been published (SOCIAL-10); publishing itself comes in later cards.
 
 ## The draft file
 
@@ -58,6 +58,7 @@ far over it is, and every problem in a file is reported at once.
 pnpm social:check          # validate every draft in social/
 pnpm social:check <slug>   # validate one
 pnpm test                  # unit tests (Node's built-in runner)
+SOCIAL_LEDGER_GCS_TEST=1 pnpm test   # also test the ledger against the real bucket
 ```
 
 `social:check` prints one line per draft, saying whether it is publishable or
@@ -77,3 +78,56 @@ const draft = await loadDraft('my-post-slug');
 
 `loadDraft` throws a `DraftError` (with `.file` and `.problems`) for a missing
 or invalid draft. It never returns a partly valid one.
+
+## The ledger
+
+Publishing is not safe to repeat on its own: run it twice, or rerun it after one
+platform failed, and followers see the same post twice. The ledger records what
+has gone out, per blog post and per platform, so a run can ask before it posts.
+
+**Where it lives:** one JSON object per post in the private content bucket, at
+**`gs://meatyblog-content/social-ledger/<slug>.json`**. It is reached without
+keys, the same way as the content sync: ADC on a laptop, Workload Identity
+Federation in CI. (CI can read the bucket today; write access is SOCIAL-3.)
+
+```json
+{
+  "slug": "my-post-slug",
+  "posts": {
+    "bluesky": {
+      "publishedAt": "2026-12-01T12:00:00.000Z",
+      "url": "https://bsky.app/profile/example/post/abc",
+      "id": "at://did:plc:example/app.bsky.feed.post/abc"
+    }
+  }
+}
+```
+
+Each entry has `publishedAt` and the platform's post `url`, its `id`, or both.
+A platform with no entry has not been published.
+
+```js
+import { createLedger, LedgerError } from './ledger.mjs';
+
+const ledger = createLedger();
+await ledger.getEntry('my-post-slug', 'bluesky'); // entry, or null if not published
+await ledger.record('my-post-slug', 'bluesky', { url, id });
+await ledger.get('my-post-slug'); // the whole record
+```
+
+Three behaviours to rely on:
+
+- **Unreadable is an error, never "not published".** Only a definite "no such
+  object" means unpublished. Missing credentials, a network failure, a wrong
+  bucket name or a corrupt record all throw `LedgerError`, because a wrong "not
+  published" answer causes a public duplicate.
+- **Concurrent runs do not lose entries.** Writes are conditional on the object
+  version that was read; a run that loses the race re-reads and merges.
+- **An entry is never overwritten.** Recording the same post and platform twice
+  throws. To redo a post on purpose, delete its entry by hand first.
+
+To correct the ledger by hand, edit or delete the object with `gcloud storage`
+(for example `gcloud storage cat gs://meatyblog-content/social-ledger/<slug>.json`).
+
+The real-bucket test writes under a throwaway `social-ledger-test/` prefix and
+deletes what it wrote. It is skipped in CI and in a plain `pnpm test`.
