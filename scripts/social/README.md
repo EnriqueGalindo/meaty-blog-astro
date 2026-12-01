@@ -2,8 +2,8 @@
 
 Tooling for sharing blog posts on social platforms (Jira project **SOCIAL**).
 So far this covers the draft file and its loader (SOCIAL-9), the ledger of what
-has been published (SOCIAL-10) and the publish command (SOCIAL-11). No platform
-adapter exists yet, so nothing can actually be posted; Bluesky is SOCIAL-12.
+has been published (SOCIAL-10), the publish command (SOCIAL-11) and the first
+platform, Bluesky (SOCIAL-12). Threads, X and LinkedIn are later epics.
 
 ## The draft file
 
@@ -201,3 +201,42 @@ Where the link goes (a card, the text, a reply) is each adapter's decision. To
 add a platform, write `adapters/<name>.mjs` and register it in `ADAPTERS` in
 `adapters/index.mjs`. `testing.mjs` has a fake adapter and an in-memory ledger
 store for tests.
+
+## Bluesky
+
+### Setup
+
+1. In Bluesky, create an app password: Settings → Privacy and Security → App
+   Passwords. Use an app password, never the account password; it can be
+   revoked on its own.
+2. Copy `.env.example` to `.env` (gitignored) and fill in:
+
+   ```bash
+   BLUESKY_HANDLE=yourname.bsky.social
+   BLUESKY_APP_PASSWORD=xxxx-xxxx-xxxx-xxxx
+   ```
+
+   `BLUESKY_SERVICE` is only needed for an account not hosted on bsky.social.
+   `pnpm social:publish` loads `.env` itself. Moving these into Secret Manager
+   for CI is SOCIAL-3.
+3. Check with a dry run. It shows the account, the text and the link card, and
+   never logs in:
+
+   ```bash
+   pnpm social:publish <slug> --dry-run
+   ```
+
+### What gets posted
+
+- The draft's `bluesky` text, as written.
+- A link card for the blog post. Bluesky does not build link previews for posts
+  made through its API, so the adapter reads the live page's Open Graph tags
+  (`og:title`, `og:description`, `og:image`) and uploads the image itself. An
+  image over Bluesky's 1,000,000-byte limit, or in an uncommon format, is
+  re-encoded as JPEG to fit.
+- Any URL written in the text is made clickable.
+- The post is tagged as English.
+
+If the page has no `og:title` or `og:image`, or the image cannot be downloaded,
+the adapter fails before logging in, so nothing reaches the account. Login
+errors name the handle but never print the password.

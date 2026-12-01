@@ -31,5 +31,9 @@
  *   read; must not write anything to the platform.
  */
 
-/** @type {Record<string, Adapter>} Platform key → adapter. None yet (Bluesky is SOCIAL-12). */
-export const ADAPTERS = {};
+import { createBlueskyAdapter } from './bluesky.mjs';
+
+/** @type {Record<string, Adapter>} Platform key → adapter. */
+export const ADAPTERS = {
+  bluesky: createBlueskyAdapter(),
+};
