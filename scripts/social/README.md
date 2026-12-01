@@ -1,8 +1,9 @@
 # Social drafts
 
 Tooling for sharing blog posts on social platforms (Jira project **SOCIAL**).
-So far this covers the draft file and its loader (SOCIAL-9) and the ledger of
-what has been published (SOCIAL-10); publishing itself comes in later cards.
+So far this covers the draft file and its loader (SOCIAL-9), the ledger of what
+has been published (SOCIAL-10) and the publish command (SOCIAL-11). No platform
+adapter exists yet, so nothing can actually be posted; Bluesky is SOCIAL-12.
 
 ## The draft file
 
@@ -57,6 +58,8 @@ far over it is, and every problem in a file is reported at once.
 ```bash
 pnpm social:check          # validate every draft in social/
 pnpm social:check <slug>   # validate one
+pnpm social:publish <slug> --dry-run   # show what would be sent; publish nothing
+pnpm social:publish <slug>             # publish one post's approved draft
 pnpm test                  # unit tests (Node's built-in runner)
 SOCIAL_LEDGER_GCS_TEST=1 pnpm test   # also test the ledger against the real bucket
 ```
@@ -131,3 +134,70 @@ To correct the ledger by hand, edit or delete the object with `gcloud storage`
 
 The real-bucket test writes under a throwaway `social-ledger-test/` prefix and
 deletes what it wrote. It is skipped in CI and in a plain `pnpm test`.
+
+## Publishing
+
+```bash
+pnpm social:publish <slug> --dry-run
+pnpm social:publish <slug>
+```
+
+For one blog post, the command publishes its draft to every platform that has an
+adapter and has not had it yet, and records each one in the ledger. It is safe
+to run again: a rerun only does what is still missing.
+
+It publishes nothing at all when:
+
+- there is no draft for the slug, or the draft is invalid;
+- the draft has `approved: false`;
+- the post is not live, meaning `https://meaty.blog/posts/<slug>/` does not
+  answer with a plain 200 (a redirect does not count);
+- the ledger cannot be read.
+
+Per platform, it reports one of:
+
+| Result | Meaning |
+| :-- | :-- |
+| published | Sent now and recorded in the ledger. |
+| already published, skipped | The ledger has it; shown with its URL. |
+| skipped, no adapter | The draft has text for a platform that cannot be posted to yet. Not an error. |
+| FAILED | That platform failed. The others still run; run again to retry it. |
+| PUBLISHED BUT NOT RECORDED | The post is up but the ledger write failed. Add the entry by hand before running again, or it will be posted twice. |
+
+**`--dry-run`** prints the exact text and link for each platform it would
+publish to, plus any extra fields the adapter would send, and publishes and
+records nothing. It reads the ledger and checks the post is live, so it shows
+the same picture a real run would. It still previews an unapproved or not-yet-
+live draft, since that is when a preview is most useful, and says that a real
+run would publish nothing.
+
+Exit codes: `0` done or nothing left to do, `1` refused or something failed,
+`2` wrong usage. One slug per run; publishing every pending post is SOCIAL-7.
+
+Two runs for the same post at the same moment could both publish before either
+records. The ledger then refuses the second record, and the command flags it,
+but the duplicate is already public. Avoid overlapping runs; SOCIAL-7 will
+prevent them in CI.
+
+## Adapters
+
+An adapter puts one post on one platform and does nothing else. Approval, the
+live check and the ledger are handled once, in `publish.mjs`, for every
+platform. The interface is defined in `adapters/index.mjs`:
+
+```js
+export const bluesky = {
+  platform: 'bluesky',                 // its key in platforms.mjs
+  async publish({ slug, text, url }) { // throw on any failure
+    return { url, id };                // the platform's post url and/or id
+  },
+  async preview({ slug, text, url }) { // optional, for --dry-run; must not write
+    return { 'card title': '...' };
+  },
+};
+```
+
+Where the link goes (a card, the text, a reply) is each adapter's decision. To
+add a platform, write `adapters/<name>.mjs` and register it in `ADAPTERS` in
+`adapters/index.mjs`. `testing.mjs` has a fake adapter and an in-memory ledger
+store for tests.
