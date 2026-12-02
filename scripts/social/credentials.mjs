@@ -22,6 +22,8 @@ const PROJECT = SECRETS_PROJECT;
  */
 export const CREDENTIALS = {
   BLUESKY_APP_PASSWORD: 'social-bluesky-app-password',
+  // Long-lived (60 days); stored by `pnpm social:threads-auth` (SOCIAL-20).
+  THREADS_ACCESS_TOKEN: 'social-threads-access-token',
 };
 
 export class CredentialError extends Error {
@@ -48,16 +50,23 @@ export function secretManagerReader({ project = PROJECT, auth } = {}) {
 }
 
 /**
- * GET a Secret Manager v1 resource through Application Default Credentials.
- * Resolves with the JSON body, or null on 404; throws SecretReadError otherwise.
- * Shared by the value reader above and the metadata reader in token-expiry.mjs.
+ * Call the Secret Manager v1 API through Application Default Credentials:
+ * `(method, resource, data?)` resolves with the JSON body, or null on 404, and
+ * throws SecretReadError otherwise (the name predates writes; it covers any
+ * refused or failed call). Shared by the readers here, the metadata reader in
+ * token-expiry.mjs and the token writer in threads-token.mjs.
  */
-export function secretManagerGet({ auth } = {}) {
+export function secretManagerRequest({ auth } = {}) {
   let client;
-  return async (resource) => {
+  return async (method, resource, data) => {
     try {
       client ??= await (auth ?? new GoogleAuth({ scopes: 'https://www.googleapis.com/auth/cloud-platform' })).getClient();
-      const res = await client.request({ url: `https://secretmanager.googleapis.com/v1/${resource}`, timeout: 20000 });
+      const res = await client.request({
+        url: `https://secretmanager.googleapis.com/v1/${resource}`,
+        method,
+        data,
+        timeout: 20000,
+      });
       return res.data;
     } catch (e) {
       const status = e.response?.status;
@@ -65,16 +74,22 @@ export function secretManagerGet({ auth } = {}) {
       // Google error bodies carry no secret data; e.message for auth failures
       // can be long, so keep the first line. API errors are { error: { message } };
       // OAuth token errors are { error: 'invalid_grant', error_description }.
-      const data = e.response?.data;
-      const why = data?.error?.message ?? data?.error_description ?? String(e.message).split('\n')[0];
+      const body = e.response?.data;
+      const why = body?.error?.message ?? body?.error_description ?? String(e.message).split('\n')[0];
       const detail = status ? `HTTP ${status}: ${why}` : why;
       // No local sign-in, or one the org's reauth policy has expired.
-      const signIn = /invalid_grant|invalid_rapt|reauth|default credentials/i.test(`${data?.error} ${why}`);
+      const signIn = /invalid_grant|invalid_rapt|reauth|default credentials/i.test(`${body?.error} ${why}`);
       throw new SecretReadError(
         signIn ? `${detail.replace(/\.$/, '')}. Google sign-in needs renewing: run \`gcloud auth application-default login\`` : detail
       );
     }
   };
+}
+
+/** GET a Secret Manager v1 resource: its JSON body, or null on 404. */
+export function secretManagerGet({ auth } = {}) {
+  const call = secretManagerRequest({ auth });
+  return (resource) => call('GET', resource);
 }
 
 /**
