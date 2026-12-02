@@ -11,11 +11,13 @@
 //   com.atproto.repo.uploadBlob        the card image
 //   com.atproto.repo.createRecord      the app.bsky.feed.post record
 //
-// Credentials come from the environment: BLUESKY_HANDLE and
-// BLUESKY_APP_PASSWORD (an app password, never the account password), plus
-// BLUESKY_SERVICE for an account not hosted on bsky.social. They are read only
-// when publishing, and the password is never printed.
+// BLUESKY_HANDLE (public, so a plain environment variable) and the app
+// password, never the account password, which comes from the environment or
+// Secret Manager via ../credentials.mjs. BLUESKY_SERVICE is only for an account
+// not hosted on bsky.social. Credentials are read only when publishing, and the
+// password is never printed.
 import { fetchLinkCard, fetchImage, fitImage } from '../link-card.mjs';
+import { createCredentials } from '../credentials.mjs';
 
 const DEFAULT_SERVICE = 'https://bsky.social';
 // Limits from the app.bsky lexicons: post text maxLength (bytes) and the
@@ -51,20 +53,30 @@ export function webUrl(atUri, handle) {
 class BlueskyError extends Error {}
 
 /**
- * @param {{ env?: NodeJS.ProcessEnv, fetchImpl?: typeof fetch, now?: () => Date }} [opts]
+ * @param {{ env?: NodeJS.ProcessEnv, fetchImpl?: typeof fetch, now?: () => Date,
+ *           credentials?: ReturnType<typeof createCredentials> }} [opts]
  * @returns {import('./index.mjs').Adapter}
  */
-export function createBlueskyAdapter({ env = process.env, fetchImpl = fetch, now = () => new Date() } = {}) {
+export function createBlueskyAdapter({
+  env = process.env,
+  fetchImpl = fetch,
+  now = () => new Date(),
+  credentials: creds = createCredentials({ env }),
+} = {}) {
   const service = () => (env.BLUESKY_SERVICE || DEFAULT_SERVICE).replace(/\/+$/, '');
 
-  function credentials() {
-    const missing = ['BLUESKY_HANDLE', 'BLUESKY_APP_PASSWORD'].filter((k) => !env[k]);
-    if (missing.length > 0) {
-      throw new BlueskyError(
-        `Bluesky credentials missing: set ${missing.join(' and ')} (in .env locally; see scripts/social/README.md)`
-      );
+  async function credentials() {
+    const missing = [];
+    if (!env.BLUESKY_HANDLE) missing.push('BLUESKY_HANDLE (in .env locally, a repository variable in CI)');
+    // Throws a CredentialError if Secret Manager cannot be read at all.
+    const password = await creds.find('BLUESKY_APP_PASSWORD');
+    if (password.source === 'missing') {
+      missing.push(`BLUESKY_APP_PASSWORD (in .env, or Secret Manager secret ${password.secretId})`);
     }
-    return { identifier: env.BLUESKY_HANDLE.replace(/^@/, ''), password: env.BLUESKY_APP_PASSWORD };
+    if (missing.length > 0) {
+      throw new BlueskyError(`Bluesky credentials missing: set ${missing.join(' and ')}. See scripts/social/README.md`);
+    }
+    return { identifier: env.BLUESKY_HANDLE.replace(/^@/, ''), password: password.value };
   }
 
   async function xrpc(method, { token, json, body, contentType } = {}) {
@@ -113,17 +125,17 @@ export function createBlueskyAdapter({ env = process.env, fetchImpl = fetch, now
       if (textBytes > MAX_TEXT_BYTES) {
         throw new BlueskyError(`text is ${textBytes} bytes; Bluesky allows ${MAX_TEXT_BYTES}`);
       }
-      const creds = credentials();
+      const login = await credentials();
       // Build the card before logging in: a broken page or image fails here,
       // before anything touches the account.
       const c = await card(url);
 
       let session;
       try {
-        session = await xrpc('com.atproto.server.createSession', { json: creds });
+        session = await xrpc('com.atproto.server.createSession', { json: login });
       } catch (e) {
         throw new BlueskyError(
-          `Bluesky rejected the login for ${creds.identifier}. Check BLUESKY_HANDLE and BLUESKY_APP_PASSWORD. (${e.message})`
+          `Bluesky rejected the login for ${login.identifier}. Check BLUESKY_HANDLE and BLUESKY_APP_PASSWORD. (${e.message})`
         );
       }
       const token = session.accessJwt;
@@ -151,11 +163,12 @@ export function createBlueskyAdapter({ env = process.env, fetchImpl = fetch, now
         token,
         json: { repo: session.did, collection: 'app.bsky.feed.post', record },
       });
-      return { url: webUrl(created.uri, session.handle ?? creds.identifier), id: created.uri };
+      return { url: webUrl(created.uri, session.handle ?? login.identifier), id: created.uri };
     },
 
     // Dry run: everything a real post would use except the account. Reads the
-    // page and image; never logs in, so it works before credentials exist.
+    // page and image, and says where the app password would come from; never
+    // logs in to Bluesky, so it works before credentials exist.
     async preview({ text, url }) {
       const c = await card(url);
       const kb = (n) => (n < 1024 ? `${n} bytes` : `${Math.round(n / 1024)} KB`);
@@ -164,7 +177,8 @@ export function createBlueskyAdapter({ env = process.env, fetchImpl = fetch, now
         : `${c.imageUrl} (${kb(c.image.bytes.length)} ${c.image.type})`;
       const handle = env.BLUESKY_HANDLE ? `@${env.BLUESKY_HANDLE.replace(/^@/, '')}` : '(BLUESKY_HANDLE not set)';
       const fields = {
-        account: `${handle}${env.BLUESKY_APP_PASSWORD ? '' : ' — BLUESKY_APP_PASSWORD not set'}`,
+        account: handle,
+        'app password': await creds.describe('BLUESKY_APP_PASSWORD'),
         'card title': c.title,
         'card description': c.description || '(none)',
         'card image': image,

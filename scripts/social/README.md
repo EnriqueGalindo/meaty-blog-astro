@@ -2,8 +2,9 @@
 
 Tooling for sharing blog posts on social platforms (Jira project **SOCIAL**).
 So far this covers the draft file and its loader (SOCIAL-9), the ledger of what
-has been published (SOCIAL-10), the publish command (SOCIAL-11) and the first
-platform, Bluesky (SOCIAL-12). Threads, X and LinkedIn are later epics.
+has been published (SOCIAL-10), the publish command (SOCIAL-11), the first
+platform, Bluesky (SOCIAL-12), and reading credentials from Secret Manager
+(SOCIAL-13). Threads, X and LinkedIn are later epics.
 
 ## The draft file
 
@@ -209,18 +210,18 @@ store for tests.
 1. In Bluesky, create an app password: Settings → Privacy and Security → App
    Passwords. Use an app password, never the account password; it can be
    revoked on its own.
-2. Copy `.env.example` to `.env` (gitignored) and fill in:
-
-   ```bash
-   BLUESKY_HANDLE=yourname.bsky.social
-   BLUESKY_APP_PASSWORD=xxxx-xxxx-xxxx-xxxx
-   ```
+2. Set `BLUESKY_HANDLE` in `.env` (gitignored; copy `.env.example`). The
+   handle is public, so it is a plain variable; in CI it will be a repository
+   variable.
+3. Store the app password, either:
+   - in Secret Manager as `social-bluesky-app-password` (see
+     [Credentials](#credentials)), which is what CI uses; or
+   - as `BLUESKY_APP_PASSWORD` in `.env`, for local use only. When set, it wins.
 
    `BLUESKY_SERVICE` is only needed for an account not hosted on bsky.social.
-   `pnpm social:publish` loads `.env` itself. Moving these into Secret Manager
-   for CI is SOCIAL-3.
-3. Check with a dry run. It shows the account, the text and the link card, and
-   never logs in:
+   `pnpm social:publish` loads `.env` itself.
+4. Check with a dry run. It shows the account, where the app password was
+   found, the text and the link card, and never logs in to Bluesky:
 
    ```bash
    pnpm social:publish <slug> --dry-run
@@ -240,3 +241,42 @@ store for tests.
 If the page has no `og:title` or `og:image`, or the image cannot be downloaded,
 the adapter fails before logging in, so nothing reaches the account. Login
 errors name the handle but never print the password.
+
+## Credentials
+
+Platform credentials are looked up by `credentials.mjs` in this order:
+
+1. **The environment:** a local `.env` (loaded by `pnpm social:publish`) or the
+   shell. Checked first, so local use needs no Secret Manager access.
+2. **Google Secret Manager:** project `meatyblog`, the latest version of the
+   secret named below, read keylessly through Application Default Credentials,
+   the same way the content sync reads the bucket. This is how CI gets them.
+
+| Environment variable | Secret Manager secret |
+| :-- | :-- |
+| `BLUESKY_APP_PASSWORD` | `social-bluesky-app-password` |
+
+Every secret is named `social-<platform>-<what>`, so access can be granted per
+secret and they stand apart from the project's other secrets. Values are never
+printed: errors name the variable and the secret, and `--dry-run` says only
+where each value was found.
+
+**Add a secret** (needs a current `gcloud auth login` with access to
+`meatyblog`). Paste the value at the prompt and press Ctrl-D, so it never
+lands in your shell history:
+
+```bash
+gcloud secrets create social-bluesky-app-password \
+  --project meatyblog --replication-policy automatic --data-file -
+```
+
+**Rotate it** by adding a new version, which becomes `latest` at once, then
+revoke the old token on the platform:
+
+```bash
+gcloud secrets versions add social-bluesky-app-password --project meatyblog --data-file -
+```
+
+A trailing newline (from `echo`) is ignored. To add a credential for a new
+platform, add its line to `CREDENTIALS` in `credentials.mjs` and to the table
+above.

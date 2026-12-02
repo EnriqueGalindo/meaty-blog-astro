@@ -14,6 +14,9 @@ importers:
       astro:
         specifier: ^7.0.3
         version: 7.0.3(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)(@types/node@26.0.1)(yaml@2.9.0)
+      google-auth-library:
+        specifier: ^9.15.1
+        version: 9.15.1
       gray-matter:
         specifier: ^4.0.3
         version: 4.0.3
