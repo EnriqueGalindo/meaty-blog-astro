@@ -173,12 +173,46 @@ live draft, since that is when a preview is most useful, and says that a real
 run would publish nothing.
 
 Exit codes: `0` done or nothing left to do, `1` refused or something failed,
-`2` wrong usage. One slug per run; publishing every pending post is SOCIAL-7.
+`2` wrong usage.
 
 Two runs for the same post at the same moment could both publish before either
 records. The ledger then refuses the second record, and the command flags it,
-but the duplicate is already public. Avoid overlapping runs; SOCIAL-7 will
-prevent them in CI.
+but the duplicate is already public. Avoid overlapping runs; the scheduled
+workflow (SOCIAL-17) prevents them in CI.
+
+### Every pending post
+
+```bash
+pnpm social:publish --pending --dry-run
+pnpm social:publish --pending [--json result.json]
+```
+
+`--pending` publishes every post that is **due**: its draft is approved, the
+post is live, and at least one platform with an adapter is not in the ledger
+yet. This is what the scheduled workflow runs (SOCIAL-16). Each post gets one
+line:
+
+| State | Meaning |
+| :-- | :-- |
+| up to date | Every platform with an adapter has it. Decided from the ledger alone, with no liveness check. |
+| waiting | Not approved, not live yet, or over this run's cap. Not an error; a later run picks it up. |
+| publishing / would publish | Due, so it is published as above, with the same per-platform lines. |
+| INVALID DRAFT | The draft does not load. The other posts still run. |
+| FAILED | Something else went wrong for this post, such as the ledger being unreadable. The others still run. |
+
+- **Retries are automatic.** Only successes are recorded, so a platform that
+  failed is tried again on the next run, and the platforms that worked are not
+  posted twice.
+- **At most 3 posts per run**, oldest draft first (by when its file was first
+  committed). Approving a backlog makes it trickle out over a few runs instead
+  of flooding every account at once. Approving a draft for an old post
+  publishes it on the next run.
+- **`--json <file>`** writes the run's result: per post its state, reason or
+  error, and per platform its status, URL and error. It holds no post text or
+  previews. The workflow's summary and alerts are built from it.
+
+Exit codes are as above: waiting posts are not a failure, and any invalid draft
+or failed post makes it `1`.
 
 ## Adapters
 

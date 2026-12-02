@@ -12,16 +12,13 @@ import { readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadDraft, draftFile, DraftError, DRAFTS_DIR } from './draft.mjs';
+import { loadDraft, draftFile, DraftError, listDraftSlugs } from './draft.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const POSTS_DIR = join(ROOT, 'src/content/posts');
 
 let slugs = process.argv.slice(2);
-if (slugs.length === 0) {
-  const entries = existsSync(DRAFTS_DIR) ? await readdir(DRAFTS_DIR) : [];
-  slugs = entries.filter((f) => f.endsWith('.yaml')).map((f) => f.slice(0, -'.yaml'.length)).sort();
-}
+if (slugs.length === 0) slugs = await listDraftSlugs();
 if (slugs.length === 0) {
   console.log('social:check: no drafts in social/ — nothing to check.');
   process.exit(0);

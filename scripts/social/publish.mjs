@@ -135,3 +135,138 @@ export async function publish({ slug, dryRun = false, siteUrl, adapters, ledger,
   result.ok = result.blockers.length === 0 && !failed;
   return result;
 }
+
+/** Most posts one --pending run publishes; the rest wait for the next run. */
+export const PENDING_CAP = 3;
+
+/**
+ * @typedef {object} PendingPost
+ * @property {string} slug
+ * @property {'published'|'would-publish'|'waiting'|'up-to-date'|'invalid'|'failed'} state
+ *   `published`/`would-publish`: publish() ran for it (see `result`).
+ *   `waiting`: not due yet, or over this run's cap (see `reason`). Not an error.
+ *   `up-to-date`: every platform with an adapter already has it.
+ *   `invalid`: the draft could not be loaded. `failed`: anything else went wrong.
+ * @property {string} [reason]
+ * @property {string} [error]
+ * @property {Awaited<ReturnType<typeof publish>>} [result]
+ */
+
+/**
+ * Publish every post that is due (SOCIAL-16): approved draft, post live, and a
+ * platform with an adapter still missing from the ledger. One post failing does
+ * not stop the others. At most `cap` posts are published per run, taken in the
+ * order `slugs` is given (oldest draft first; the CLI decides the order).
+ *
+ * Finished posts are recognised from the ledger alone, before any liveness
+ * check, so a run with nothing due makes one ledger read per draft and nothing
+ * else.
+ *
+ * @param {object} opts
+ * @param {string[]} opts.slugs
+ * @param {boolean} [opts.dryRun]
+ * @param {number} [opts.cap]
+ * @param {string} opts.siteUrl
+ * @param {Record<string, import('./adapters/index.mjs').Adapter>} opts.adapters
+ * @param {{ get: Function, record: Function }} opts.ledger
+ * @param {(slug: string) => Promise<object>} opts.loadDraft
+ * @param {(url: string) => Promise<{ live: boolean, detail: string }>} [opts.checkLive]
+ * @returns {Promise<{ dryRun: boolean, ok: boolean, posts: PendingPost[] }>}
+ */
+export async function publishPending({
+  slugs,
+  dryRun = false,
+  cap = PENDING_CAP,
+  siteUrl,
+  adapters,
+  ledger,
+  loadDraft,
+  checkLive = isLive,
+}) {
+  const posts = [];
+  let due = 0;
+
+  for (const slug of slugs) {
+    let draft;
+    try {
+      draft = await loadDraft(slug);
+    } catch (e) {
+      posts.push({ slug, state: 'invalid', error: e.message });
+      continue;
+    }
+    if (!draft.publishable) {
+      posts.push({ slug, state: 'waiting', reason: 'the draft is not approved (approved: false)' });
+      continue;
+    }
+
+    try {
+      const record = await ledger.get(slug);
+      const missing = Object.keys(draft.platforms).filter(
+        (p) => Object.hasOwn(adapters, p) && !Object.hasOwn(record.posts, p)
+      );
+      if (missing.length === 0) {
+        posts.push({ slug, state: 'up-to-date' });
+        continue;
+      }
+
+      const url = postUrl(siteUrl, slug);
+      const live = await checkLive(url);
+      if (!live.live) {
+        posts.push({ slug, state: 'waiting', reason: `the post is not live at ${url} (${live.detail})` });
+        continue;
+      }
+      if (due >= cap) {
+        posts.push({ slug, state: 'waiting', reason: `over this run's cap of ${cap} posts; the next run takes it` });
+        continue;
+      }
+      due += 1;
+
+      // Hand publish() what is already known, so nothing is fetched twice.
+      const result = await publish({
+        slug,
+        dryRun,
+        siteUrl,
+        adapters,
+        ledger,
+        loadDraft: async () => draft,
+        checkLive: async () => live,
+      });
+      posts.push({ slug, state: dryRun ? 'would-publish' : 'published', result });
+    } catch (e) {
+      posts.push({ slug, state: 'failed', error: e.message });
+    }
+  }
+
+  const ok = posts.every(
+    (p) => p.state !== 'invalid' && p.state !== 'failed' && (p.result === undefined || p.result.ok)
+  );
+  return { dryRun, ok, posts };
+}
+
+/**
+ * Order slugs oldest draft first. `addedAt` maps slug -> when its draft was
+ * first committed (ms); drafts with no known date (never committed, or no git
+ * history) come last. Ties, and the no-history case, fall back to slug order.
+ */
+export function oldestFirst(slugs, addedAt = {}) {
+  const at = (s) => addedAt[s] ?? Infinity;
+  return [...slugs].sort((a, b) => at(a) - at(b) || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** The machine-readable result of a run, for --json: outcomes only, no text or previews. */
+export function toJson(run) {
+  const outcome = ({ platform, status, url, id, error }) => ({ platform, status, url, id, error });
+  return {
+    dryRun: run.dryRun,
+    ok: run.ok,
+    posts: run.posts.map(({ slug, state, reason, error, result }) => ({
+      slug,
+      state,
+      reason,
+      error,
+      url: result?.url,
+      blockers: result?.blockers.length ? result.blockers : undefined,
+      outcomes: result?.outcomes.map(outcome),
+    })),
+  };
+}
