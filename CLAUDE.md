@@ -73,6 +73,21 @@ and the `meaty.blog` custom domain / DNS cutover (F3/MEAT-35) are separate cards
 > by **fnm** (`~/.local/share/fnm/node-versions/v22.23.1/installation/bin`);
 > pnpm runs via `corepack pnpm …`.
 
+## Social sharing (Jira project SOCIAL)
+
+Posts are shared to social platforms by a custom pipeline in `scripts/social/`
+(no scheduler service); its README is the reference. In short:
+
+- A draft per post lives at `social/<slug>.yaml`; merging it to `main` with
+  `approved: true` approves it. `pnpm social:check` validates drafts (CI runs it).
+- `pnpm social:publish <slug> [--dry-run]` posts one; `--pending` posts every
+  due post. The **Social publish** workflow runs `--pending` every 30 minutes on
+  `main`, so posts go out after deploy with no manual step.
+- A GCS ledger (`gs://meatyblog-content/social-ledger/`) records what was posted
+  so nothing posts twice. Credentials come from `.env` locally or Secret Manager
+  (`social-*` secrets), keylessly in CI; only runs on `main` can read them.
+- Never print or commit a credential; drafts are public once pushed.
+
 ## Conventions
 
 - Match existing patterns; keep diffs surgical.
