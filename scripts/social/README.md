@@ -163,7 +163,7 @@ Per platform, it reports one of:
 | already published, skipped | The ledger has it; shown with its URL. |
 | skipped, no adapter | The draft has text for a platform that cannot be posted to yet. Not an error. |
 | FAILED | That platform failed. The others still run; run again to retry it. |
-| PUBLISHED BUT NOT RECORDED | The post is up but the ledger write failed. Add the entry by hand before running again, or it will be posted twice. |
+| PUBLISHED BUT NOT RECORDED | The post is up but the ledger write failed. Record it with `pnpm social:record` (below) before running again, or it will be posted twice. |
 
 **`--dry-run`** prints the exact text and link for each platform it would
 publish to, plus any extra fields the adapter would send, and publishes and
@@ -228,10 +228,11 @@ SOCIAL-17) runs `--pending` on `main` every 30 minutes, at :13 and :43. So:
    has an adapter, usually within half an hour.
 
 Each run's page shows a summary: what was published (with links), what is
-waiting and why, and what failed. A failure is retried on the next run; until
-SOCIAL-18 adds issues, a failed run shows red and GitHub emails you. Runs never
-overlap, and a run is never cancelled midway, which could leave a post
-published but unrecorded.
+waiting and why, and what failed. A failure is retried on the next run, and one
+that persists opens a GitHub issue (see [Alerts](#alerts)). A failed post does
+not turn the run red; a red run means the workflow itself broke, and GitHub
+emails you about it. Runs never overlap, and a run is never cancelled midway,
+which could leave a post published but unrecorded.
 
 **Run it by hand** from the Actions tab, or:
 
@@ -248,6 +249,35 @@ Two things to know:
 
 If credentials fail in CI, the **Social access check** workflow
 ([CI access](#ci-access)) shows which part is broken.
+
+### Alerts
+
+After each real run (not a dry run), the workflow keeps GitHub issues labelled
+`social-publish` in step with what is failing (SOCIAL-18):
+
+| Subject | Issue opened when |
+| :-- | :-- |
+| A post on one platform | It fails 3 runs in a row (about an hour). |
+| A post on one platform, published but not recorded | At once: the next run would post it twice. |
+| A post as a whole (invalid draft, unreadable ledger record) | It fails 3 runs in a row. |
+| The runs themselves | 3 runs in a row end without a result, or at once if the alert counts cannot be read. |
+
+- One failure that the next run fixes opens nothing.
+- There is never more than one open issue per subject. While the failure lasts,
+  the issue gets at most one update a day with the latest error.
+- Once the subject succeeds (the post goes out, or is found already recorded),
+  the issue is closed with a note. Fix the cause and wait, or rerun by hand.
+- For a post published but not recorded, the alert step first retries the
+  ledger write itself. If that fails too, the issue says to pause the publisher
+  (`gh workflow disable social-publish.yml`) or record the post straight away:
+
+  ```bash
+  pnpm social:record <slug> <platform> <post-url> [post-id]
+  ```
+
+The consecutive-failure counts live next to the ledger, at
+`gs://meatyblog-content/social-ledger/_alerts.json`. Deleting that file resets
+them.
 
 ## Adapters
 

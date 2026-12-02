@@ -41,6 +41,7 @@ jobs:
     permissions:
       contents: read
       id-token: write   # required for keyless Workload Identity Federation
+      issues: write     # alerts on failures that persist (SOCIAL-18)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,10 +58,19 @@ jobs:
         run: corepack enable
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
+      # A failed post does not fail the run: every run retries it, and the
+      # alerts step below opens an issue if it keeps failing. A red run means
+      # the workflow itself broke (setup, or alerting).
       - name: Publish pending posts
+        continue-on-error: true
         run: pnpm social:publish --pending --json "$RUNNER_TEMP/social-publish.json" ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
       - name: Summary
         if: always()
         run: node scripts/social/run-summary.mjs "$RUNNER_TEMP/social-publish.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Alerts (GitHub issues for failures that persist)
+        if: always() && !inputs.dry_run
+        run: node scripts/social/alerts-cli.mjs "$RUNNER_TEMP/social-publish.json"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
