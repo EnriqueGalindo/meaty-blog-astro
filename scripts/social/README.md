@@ -341,6 +341,67 @@ If the page has no `og:title` or `og:image`, or the image cannot be downloaded,
 the adapter fails before logging in, so nothing reaches the account. Login
 errors name the handle but never print the password.
 
+## Threads
+
+### Setup
+
+Threads tokens come from a Meta developer app with the Threads use case.
+Posting to your own account needs no app review: adding yourself as a tester is
+enough. One-time setup (SOCIAL-20):
+
+1. **Create the app** at [developers.facebook.com/apps](https://developers.facebook.com/apps):
+   Create app, choose the **Access the Threads API** use case, no business
+   portfolio needed.
+2. **Permissions:** under the use case's Permissions and features, make sure
+   `threads_basic` and `threads_content_publish` are added.
+3. **Tester:** in the use case's Settings, under User Token Generator, choose
+   **Add or Remove Threads Testers** and add your Threads username. Accept the
+   invite in Threads: Settings > Account > Website permissions > Invites. The
+   generator only works for a **public** Threads account.
+
+### Getting a token
+
+**From the dashboard (simplest).** Back in Settings > User Token Generator,
+your account now has a button to generate a token. The token it gives is
+already long-lived (60 days). Copy it, then run:
+
+```bash
+pnpm social:threads-auth --long-lived
+```
+
+and paste the token at the prompt; what you paste is hidden. The command asks
+Threads about the token (`GET /debug_token`): it must be valid, carry both
+permissions, and expire more than a day from now. It then checks the account
+with `GET /me` and stores the token as the latest version of
+`social-threads-access-token`, with its real expiry in the `expires-at`
+annotation. It prints only your username and the expiry date. No app secret is
+needed.
+
+**Through the sign-in window (fallback).** If the generator is unavailable:
+
+1. In the use case's Settings, add `https://meaty.blog/` as a Redirect Callback
+   URL (it must match `THREADS_REDIRECT_URI` exactly, trailing slash included).
+2. Put the Threads app ID (shown in Settings; it is public) in `.env` as
+   `THREADS_APP_ID`.
+3. Put the Threads app secret in Secret Manager. Paste it at the prompt, then
+   press Ctrl-D twice. Only this command reads it; CI is never granted it.
+
+   ```bash
+   gcloud secrets create social-threads-app-secret \
+     --project meatyblog --replication-policy automatic --data-file -
+   ```
+
+4. Run `pnpm social:threads-auth`. It prints the sign-in address; allow access,
+   copy the whole `https://meaty.blog/?code=…` address you land on, and paste
+   it at the hidden prompt. The code is valid for an hour and works once.
+
+With a short-lived token from elsewhere, `pnpm social:threads-auth --token`
+exchanges it instead (also needs the app secret).
+
+A long-lived token that has expired cannot be refreshed, only replaced by
+getting a new one as above. After storing a token for the first time, rerun
+`scripts/social/grant-ci-access.sh` so CI and the expiry check can see it.
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:
@@ -354,9 +415,12 @@ Platform credentials are looked up by `credentials.mjs` in this order:
 | Environment variable | Secret Manager secret |
 | :-- | :-- |
 | `BLUESKY_APP_PASSWORD` | `social-bluesky-app-password` |
+| `THREADS_ACCESS_TOKEN` | `social-threads-access-token` (stored by `pnpm social:threads-auth`, see [Threads](#threads)) |
 
 Every secret is named `social-<platform>-<what>`, so access can be granted per
-secret and they stand apart from the project's other secrets. Values are never
+secret and they stand apart from the project's other secrets. A secret ending in
+`-app-secret` (a platform app's own secret, such as `social-threads-app-secret`)
+is for local setup commands only: `grant-ci-access.sh` never grants it to CI. Values are never
 printed: errors name the variable and the secret, and `--dry-run` says only
 where each value was found.
 
