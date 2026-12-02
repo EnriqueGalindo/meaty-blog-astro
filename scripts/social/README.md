@@ -214,6 +214,41 @@ line:
 Exit codes are as above: waiting posts are not a failure, and any invalid draft
 or failed post makes it `1`.
 
+### Scheduled publishing
+
+The **Social publish** workflow (`.github/workflows/social-publish.yml`,
+SOCIAL-17) runs `--pending` on `main` every 30 minutes, at :13 and :43. So:
+
+1. **Approve** by merging the pull request that adds `social/<slug>.yaml` with
+   `approved: true`. Only `main` publishes, so a draft on a branch never posts.
+   Merging with `approved: false` keeps a draft for later.
+2. **Deploy** the post as usual. It works with the manual Firebase deploy today
+   and with CI deploy later (MEAT-37).
+3. The **next run** after the post answers 200 shares it to every platform that
+   has an adapter, usually within half an hour.
+
+Each run's page shows a summary: what was published (with links), what is
+waiting and why, and what failed. A failure is retried on the next run; until
+SOCIAL-18 adds issues, a failed run shows red and GitHub emails you. Runs never
+overlap, and a run is never cancelled midway, which could leave a post
+published but unrecorded.
+
+**Run it by hand** from the Actions tab, or:
+
+```bash
+gh workflow run social-publish.yml --ref main -f dry_run=true   # preview
+gh workflow run social-publish.yml --ref main                   # publish now
+```
+
+Two things to know:
+
+- GitHub can start scheduled runs several minutes late.
+- GitHub pauses scheduled workflows in a repository with no commits for 60 days.
+  Any push re-enables them, as does the button on the workflow's page.
+
+If credentials fail in CI, the **Social access check** workflow
+([CI access](#ci-access)) shows which part is broken.
+
 ## Adapters
 
 An adapter puts one post on one platform and does nothing else. Approval, the

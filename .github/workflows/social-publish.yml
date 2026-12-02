@@ -1,0 +1,66 @@
+name: Social publish
+
+# Posts approved drafts on their own (SOCIAL-17). Every 30 minutes it runs
+# `pnpm social:publish --pending`, which publishes each post whose draft is
+# approved, whose page is live, and which some platform has not had yet. Merging
+# a draft with `approved: true` to main is the approval; the next run after the
+# post is deployed shares it. See scripts/social/README.md, "Publishing".
+#
+# Run by hand (Actions tab, or `gh workflow run social-publish.yml --ref main`,
+# add `-f dry_run=true` to preview).
+
+on:
+  schedule:
+    # Off the top of the hour, when GitHub's scheduler is busiest and late.
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview only; publish and record nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time. A run is never cancelled midway: that could leave a post
+# published but not recorded, and the next run would post it again.
+concurrency:
+  group: social-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish pending social posts
+    # Credentials are granted to runs on main only (SOCIAL-14); skip cleanly
+    # elsewhere instead of failing on a refused secret.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # No `environment:` here: it would change the identity token's subject and
+    # the main-only grant would no longer match.
+    permissions:
+      contents: read
+      id-token: write   # required for keyless Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history: pending posts go oldest draft first, by first commit
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: meatyblog
+          workload_identity_provider: projects/200509562639/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+      - name: Enable Corepack (activates pinned pnpm)
+        run: corepack enable
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Publish pending posts
+        run: pnpm social:publish --pending --json "$RUNNER_TEMP/social-publish.json" ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
+      - name: Summary
+        if: always()
+        run: node scripts/social/run-summary.mjs "$RUNNER_TEMP/social-publish.json" >> "$GITHUB_STEP_SUMMARY"
