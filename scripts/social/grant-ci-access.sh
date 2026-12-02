@@ -28,6 +28,11 @@
 # expires-at annotation, never values. The environment is created here and
 # limited to deployments from main. This part also needs `gh` signed in with
 # admin rights on the repository.
+#
+# The token-refresh workflow (SOCIAL-22) runs in the environment `token-refresh`
+# (also main only). Its subject gets the custom role socialTokenRefresher, made
+# here, on each secret in REFRESHED_SECRETS only: read the token, add a version,
+# update the expires-at annotation, list and destroy old versions. Nothing else.
 set -euo pipefail
 
 PROJECT=meatyblog
@@ -41,6 +46,12 @@ SUBJECTS="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/gl
 MAIN="${SUBJECTS}/repo:${REPO}:ref:refs/heads/main"
 EXPIRY_ENV=token-expiry
 EXPIRY="${SUBJECTS}/repo:${REPO}:environment:${EXPIRY_ENV}"
+REFRESH_ENV=token-refresh
+REFRESH="${SUBJECTS}/repo:${REPO}:environment:${REFRESH_ENV}"
+REFRESH_ROLE=socialTokenRefresher
+REFRESH_PERMISSIONS=secretmanager.secrets.get,secretmanager.secrets.update,secretmanager.versions.access,secretmanager.versions.add,secretmanager.versions.list,secretmanager.versions.destroy
+# Tokens the refresh job may rotate. Each must exist before this script runs.
+REFRESHED_SECRETS="social-threads-access-token"
 
 run() {
   printf '+ %s\n' "$*"
@@ -64,20 +75,40 @@ for secret in $secrets; do
     --format none
 done
 
-# The token-expiry environment, deployable from main only. PUT is idempotent;
-# adding the branch policy again answers 422, which means it is already there.
-run gh api -X PUT "repos/${REPO}/environments/${EXPIRY_ENV}" --silent --input - <<'JSON'
+# A GitHub environment deployable from main only. PUT is idempotent; adding the
+# branch policy again answers 422, which means it is already there.
+ensure_main_only_environment() {
+  local env=$1 out
+  run gh api -X PUT "repos/${REPO}/environments/${env}" --silent --input - <<'JSON'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
-if ! out=$(gh api -X POST "repos/${REPO}/environments/${EXPIRY_ENV}/deployment-branch-policies" \
-  -f name=main -f type=branch --silent 2>&1); then
-  if [[ "$out" == *"HTTP 422"* ]]; then
-    echo "Environment ${EXPIRY_ENV} already limited to main."
-  else
-    echo "$out" >&2
-    exit 1
+  if ! out=$(gh api -X POST "repos/${REPO}/environments/${env}/deployment-branch-policies" \
+    -f name=main -f type=branch --silent 2>&1); then
+    if [[ "$out" == *"HTTP 422"* ]]; then
+      echo "Environment ${env} already limited to main."
+    else
+      echo "$out" >&2
+      exit 1
+    fi
   fi
+}
+ensure_main_only_environment "$EXPIRY_ENV"
+ensure_main_only_environment "$REFRESH_ENV"
+
+# The refresh role: created once, then kept in step with REFRESH_PERMISSIONS.
+if gcloud iam roles describe "$REFRESH_ROLE" --project "$PROJECT" --format none 2>/dev/null; then
+  run gcloud iam roles update "$REFRESH_ROLE" --project "$PROJECT" --permissions "$REFRESH_PERMISSIONS" --quiet --format none
+else
+  run gcloud iam roles create "$REFRESH_ROLE" --project "$PROJECT" --stage GA \
+    --title "Social token refresher" \
+    --description "Refresh a social platform token in Secret Manager (meaty-blog-astro SOCIAL-22)" \
+    --permissions "$REFRESH_PERMISSIONS" --format none
 fi
+for secret in $REFRESHED_SECRETS; do
+  run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+    --member "$REFRESH" --role "projects/${PROJECT}/roles/${REFRESH_ROLE}" --condition None \
+    --format none
+done
 
 # A conditional binding needs policy version 3, which
 # `gcloud storage buckets add-iam-policy-binding` does not request, so edit the

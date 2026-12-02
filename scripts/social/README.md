@@ -418,6 +418,38 @@ publish it. The ledger records the post's permalink and media ID.
 - `--dry-run` shows the account it would post as (a read-only `GET /me`), where
   the token was found, and the link. It posts nothing.
 
+### Token refresh
+
+A long-lived Threads token dies 60 days after it was issued or last refreshed,
+and an expired one can only be replaced, not refreshed. The **Social token
+refresh** workflow (`.github/workflows/social-token-refresh.yml`, SOCIAL-22)
+refreshes it every Wednesday:
+
+1. reads the current token and asks Threads about it (`GET /debug_token`);
+2. skips if it is less than a day old (Meta refreshes only tokens at least 24
+   hours old), which is not an error;
+3. otherwise refreshes it (`GET /refresh_access_token`), stores the new token
+   as the latest version of `social-threads-access-token`, moves its
+   `expires-at` forward, and destroys versions older than the newest two (every
+   version not destroyed is billed).
+
+The publisher picks up the new version on its next run. A failed refresh opens
+one GitHub issue labelled `social-token-refresh`, which says how to get a new
+token, and the next good run closes it. Posting keeps working until the current
+token actually expires, and the weekly expiry check warns 14 days ahead.
+
+The job runs in the `token-refresh` environment (deployable from `main` only),
+whose identity has the custom role `socialTokenRefresher` on the Threads token
+secret alone: read it, add a version, update its annotations, list and destroy
+its versions. It cannot touch the Bluesky secret or the ledger. Tokens are
+masked in the log and never printed.
+
+```bash
+pnpm social:threads-refresh --check   # what would happen, changes nothing
+pnpm social:threads-refresh           # refresh now, with your own credentials
+gh workflow run social-token-refresh.yml --ref main   # or in CI
+```
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:
@@ -471,6 +503,7 @@ so it gets its own, narrower grant (SOCIAL-14):
 | Any run of this repository (branches, pull requests, main) | Read objects in `meatyblog-content` (the build's content) |
 | Runs on `main` only | Read each `social-*` secret; create, update and delete objects under `social-ledger/` |
 | Jobs in the `token-expiry` environment (deploys from `main` only) | Read each `social-*` secret's metadata, never its value (see [Token expiry](#token-expiry)) |
+| Jobs in the `token-refresh` environment (deploys from `main` only) | Read, add versions to, update and prune `social-threads-access-token` only (see [Token refresh](#token-refresh)) |
 
 "Runs on `main`" is the federation subject
 `repo:EnriqueGalindo/meaty-blog-astro:ref:refs/heads/main`. Pull requests and

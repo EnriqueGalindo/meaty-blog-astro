@@ -1,0 +1,55 @@
+name: Social token refresh
+
+# Weekly refresh of the Threads token (SOCIAL-22). A long-lived Threads token
+# dies 60 days after it was issued or last refreshed; refreshing it weekly keeps
+# it alive indefinitely. The new token becomes the latest version of
+# social-threads-access-token, its expires-at annotation moves forward, and old
+# versions beyond the newest two are destroyed. A failure opens a GitHub issue,
+# closed by the next good run. See scripts/social/README.md, "Token refresh".
+# Run by hand from the Actions tab or with
+#   gh workflow run social-token-refresh.yml --ref main
+
+on:
+  schedule:
+    - cron: '27 15 * * 3'   # Wednesdays 15:27 UTC
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Report what would happen; refresh nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Refresh the Threads token
+    runs-on: ubuntu-latest
+    # The environment gives this job its own federation subject,
+    # repo:EnriqueGalindo/meaty-blog-astro:environment:token-refresh, granted the
+    # custom role socialTokenRefresher on the Threads token secret only
+    # (scripts/social/grant-ci-access.sh). The environment only deploys from main.
+    environment: token-refresh
+    permissions:
+      contents: read
+      id-token: write   # required for keyless Workload Identity Federation
+      issues: write     # open and close the refresh-failure issue
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: meatyblog
+          workload_identity_provider: projects/200509562639/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+      - name: Enable Corepack (activates pinned pnpm)
+        run: corepack enable
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Refresh
+        run: node scripts/social/threads-refresh-cli.mjs ${{ inputs.check_only && '--check' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

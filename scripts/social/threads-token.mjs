@@ -102,7 +102,7 @@ export async function shortToLongLived({ shortToken, appSecret, fetchImpl = fetc
 }
 
 /**
- * What Threads says about a token: { isValid, expiresAt, scopes, userId }.
+ * What Threads says about a token: { isValid, expiresAt, issuedAt, scopes, userId }.
  * GET /v1.0/debug_token accepts a Threads tester's own token as the viewer, so
  * the token inspects itself and no app secret is needed. Meta's "User Token
  * Generator" hands testers a long-lived token, and this is how its expiry is
@@ -115,9 +115,11 @@ export async function inspectToken({ token, fetchImpl = fetch }) {
   const { data } = await threadsCall('inspecting the token (GET /debug_token)', u.href, { method: 'GET' }, fetchImpl);
   if (!data) throw new ThreadsAuthError('GET /debug_token gave no data');
   const expires = Number(data.expires_at);
+  const issued = Number(data.issued_at);
   return {
     isValid: data.is_valid === true,
     expiresAt: Number.isFinite(expires) && expires > 0 ? new Date(expires * 1000) : null,
+    issuedAt: Number.isFinite(issued) && issued > 0 ? new Date(issued * 1000) : null,
     scopes: Array.isArray(data.scopes) ? data.scopes : [],
     userId: data.user_id ? String(data.user_id) : undefined,
   };
@@ -145,6 +147,24 @@ export async function checkLongLived({ token, fetchImpl = fetch, now = () => new
   return { expiresAt: t.expiresAt, userId: t.userId };
 }
 
+/**
+ * Long-lived token -> a fresh long-lived token (60 days from now), with its
+ * expiry. Meta refreshes only a token at least 24 hours old and not expired;
+ * no app secret is needed. The token goes in the query string as Meta
+ * documents; the URL is never logged.
+ */
+export async function refreshLongLived({ token, fetchImpl = fetch, now = () => new Date() }) {
+  const u = new URL(`${THREADS_API}/refresh_access_token`);
+  u.searchParams.set('grant_type', 'th_refresh_token');
+  u.searchParams.set('access_token', token);
+  const data = await threadsCall('refreshing the token (GET /refresh_access_token)', u.href, { method: 'GET' }, fetchImpl);
+  const seconds = Number(data.expires_in);
+  if (!data.access_token || !Number.isFinite(seconds) || seconds <= 0) {
+    throw new ThreadsAuthError('the refresh gave no token or no expiry');
+  }
+  return { accessToken: data.access_token, expiresAt: new Date(now().getTime() + seconds * 1000) };
+}
+
 /** Whose token this is: { id, username }. */
 export async function whoAmI({ token, fetchImpl = fetch }) {
   const u = new URL(`${THREADS_API}/v1.0/me`);
@@ -160,7 +180,9 @@ export async function whoAmI({ token, fetchImpl = fetch }) {
  * @returns {{ annotations: (id: string) => Promise<Record<string, string> | null>,
  *             create: (id: string, annotations: Record<string, string>) => Promise<void>,
  *             addVersion: (id: string, value: string) => Promise<void>,
- *             setAnnotations: (id: string, annotations: Record<string, string>) => Promise<void> }}
+ *             setAnnotations: (id: string, annotations: Record<string, string>) => Promise<void>,
+ *             enabledVersions: (id: string) => Promise<string[]>,
+ *             destroyVersion: (id: string, version: string) => Promise<void> }}
  */
 export function secretManagerWriter({ project = SECRETS_PROJECT, auth } = {}) {
   const call = secretManagerRequest({ auth });
@@ -181,6 +203,22 @@ export function secretManagerWriter({ project = SECRETS_PROJECT, auth } = {}) {
     },
     async setAnnotations(id, annotations) {
       await call('PATCH', `${path(id)}?updateMask=annotations`, { annotations });
+    },
+    /** Enabled versions, newest first, as version numbers (strings). */
+    async enabledVersions(id) {
+      const versions = [];
+      let pageToken;
+      do {
+        const q = new URLSearchParams({ filter: 'state:ENABLED', pageSize: '100' });
+        if (pageToken) q.set('pageToken', pageToken);
+        const res = (await call('GET', `${path(id)}/versions?${q}`)) ?? {};
+        versions.push(...(res.versions ?? []).map((v) => v.name.split('/').pop()));
+        pageToken = res.nextPageToken;
+      } while (pageToken);
+      return versions.sort((a, b) => Number(b) - Number(a));
+    },
+    async destroyVersion(id, version) {
+      await call('POST', `${path(id)}/versions/${version}:destroy`, {});
     },
   };
 }
