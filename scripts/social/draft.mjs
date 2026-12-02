@@ -9,7 +9,7 @@
 // in any way throws a DraftError naming the file and every problem found. A bad
 // draft must never reach a platform half-understood.
 import matter from 'gray-matter';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLATFORMS, countGraphemes } from './platforms.mjs';
@@ -38,6 +38,18 @@ const isMapping = (v) => v !== null && typeof v === 'object' && !Array.isArray(v
 
 /** Path of the draft for `slug`, relative to the repo root (for messages). */
 export const draftFile = (slug) => `social/${slug}.yaml`;
+
+/** Slugs of every social/*.yaml, sorted; empty if the folder does not exist. */
+export async function listDraftSlugs({ dir = DRAFTS_DIR } = {}) {
+  let entries;
+  try {
+    entries = await readdir(dir);
+  } catch (e) {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  }
+  return entries.filter((f) => f.endsWith('.yaml')).map((f) => f.slice(0, -'.yaml'.length)).sort();
+}
 
 /**
  * Parse and validate the YAML source of a draft.
