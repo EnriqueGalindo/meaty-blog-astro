@@ -1,0 +1,42 @@
+name: Social access check
+
+# Manual diagnostic (SOCIAL-14): can GitHub Actions read the social secrets and
+# write the ledger, keylessly? Run it from the Actions tab or with
+#   gh workflow run social-access-check.yml --ref main
+# On main it should pass. On any other branch the first secret read is refused,
+# by design: only runs on main get access (scripts/social/grant-ci-access.sh).
+# Secret values are masked and never printed.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check social secrets and ledger access
+    runs-on: ubuntu-latest
+    # No `environment:` here: it would change the identity token's subject and
+    # the main-only grant would no longer match.
+    permissions:
+      contents: read
+      id-token: write   # required for keyless Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: meatyblog
+          workload_identity_provider: projects/200509562639/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+      - name: Enable Corepack (activates pinned pnpm)
+        run: corepack enable
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Check access
+        run: node scripts/social/check-access.mjs --expect-denied
+        env:
+          BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}

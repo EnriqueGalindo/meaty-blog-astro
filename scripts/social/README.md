@@ -279,4 +279,41 @@ gcloud secrets versions add social-bluesky-app-password --project meatyblog --da
 
 A trailing newline (from `echo`) is ignored. To add a credential for a new
 platform, add its line to `CREDENTIALS` in `credentials.mjs` and to the table
-above.
+above, then rerun `grant-ci-access.sh` so CI can read it.
+
+## CI access
+
+GitHub Actions reaches Google Cloud keylessly, through the Workload Identity
+Federation provider the build already uses. Posting needs more than the build,
+so it gets its own, narrower grant (SOCIAL-14):
+
+| Who | Can |
+| :-- | :-- |
+| Any run of this repository (branches, pull requests, main) | Read objects in `meatyblog-content` (the build's content) |
+| Runs on `main` only | Read each `social-*` secret; create, update and delete objects under `social-ledger/` |
+
+"Runs on `main`" is the federation subject
+`repo:EnriqueGalindo/meaty-blog-astro:ref:refs/heads/main`. Pull requests and
+other branches carry a different subject, so they are refused. A job that sets
+`environment:` gets a different subject too, so posting jobs must not set one.
+CI cannot read the project's other secrets (the Contentful ones) or write
+anywhere else in the bucket.
+
+`BLUESKY_HANDLE` is public, so CI takes it from a **repository variable** (not
+a secret): Settings → Secrets and variables → Actions → Variables, or
+`gh variable set BLUESKY_HANDLE --body <handle>`.
+
+**Make or rebuild the grants** (needs a current `gcloud auth login` with owner
+rights on `meatyblog`; safe to rerun, and rerun it after adding a secret):
+
+```bash
+scripts/social/grant-ci-access.sh
+```
+
+**Check them.** The **Social access check** workflow (Actions tab, or
+`gh workflow run social-access-check.yml --ref main`) reads every social secret
+without printing it, writes, reads back and deletes a test ledger object, and
+confirms the Contentful secret and the rest of the bucket are refused. On `main`
+it passes; run from any other branch it fails at the first secret read, as it
+should. `pnpm social:check-access` runs the first two checks locally with your
+own credentials.

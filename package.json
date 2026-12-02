@@ -16,6 +16,7 @@
     "test": "node --test \"scripts/**/*.test.mjs\"",
     "social:check": "node scripts/social/check-drafts.mjs",
     "social:publish": "node --env-file-if-exists=.env scripts/social/publish-cli.mjs",
+    "social:check-access": "node scripts/social/check-access.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
