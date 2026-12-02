@@ -101,9 +101,53 @@ export async function shortToLongLived({ shortToken, appSecret, fetchImpl = fetc
   return { accessToken: data.access_token, expiresAt: new Date(now().getTime() + seconds * 1000) };
 }
 
+/**
+ * What Threads says about a token: { isValid, expiresAt, scopes, userId }.
+ * GET /v1.0/debug_token accepts a Threads tester's own token as the viewer, so
+ * the token inspects itself and no app secret is needed. Meta's "User Token
+ * Generator" hands testers a long-lived token, and this is how its expiry is
+ * learned.
+ */
+export async function inspectToken({ token, fetchImpl = fetch }) {
+  const u = new URL(`${THREADS_API}/v1.0/debug_token`);
+  u.searchParams.set('input_token', token);
+  u.searchParams.set('access_token', token);
+  const { data } = await threadsCall('inspecting the token (GET /debug_token)', u.href, { method: 'GET' }, fetchImpl);
+  if (!data) throw new ThreadsAuthError('GET /debug_token gave no data');
+  const expires = Number(data.expires_at);
+  return {
+    isValid: data.is_valid === true,
+    expiresAt: Number.isFinite(expires) && expires > 0 ? new Date(expires * 1000) : null,
+    scopes: Array.isArray(data.scopes) ? data.scopes : [],
+    userId: data.user_id ? String(data.user_id) : undefined,
+  };
+}
+
+/**
+ * Check a token that is meant to be long-lived and usable for posting, and
+ * return its expiry. Refuses a token that is invalid, lacks a scope in SCOPES,
+ * has no expiry, or expires within a day (a short-lived token, not a
+ * long-lived one).
+ */
+export async function checkLongLived({ token, fetchImpl = fetch, now = () => new Date() }) {
+  const t = await inspectToken({ token, fetchImpl });
+  if (!t.isValid) throw new ThreadsAuthError('Threads says this token is not valid');
+  const missing = SCOPES.filter((s) => !t.scopes.includes(s));
+  if (missing.length > 0) {
+    throw new ThreadsAuthError(`the token lacks the ${missing.join(' and ')} permission; add it to the app and generate a new token`);
+  }
+  if (!t.expiresAt) throw new ThreadsAuthError('Threads reports no expiry for this token');
+  if (t.expiresAt.getTime() - now().getTime() < 24 * 60 * 60 * 1000) {
+    throw new ThreadsAuthError(
+      `this token expires on ${t.expiresAt.toISOString()}, within a day, so it is short-lived; use --token to exchange it`
+    );
+  }
+  return { expiresAt: t.expiresAt, userId: t.userId };
+}
+
 /** Whose token this is: { id, username }. */
 export async function whoAmI({ token, fetchImpl = fetch }) {
-  const u = new URL(`${THREADS_API}/me`);
+  const u = new URL(`${THREADS_API}/v1.0/me`);
   u.searchParams.set('fields', 'id,username');
   u.searchParams.set('access_token', token);
   const data = await threadsCall('checking the token (GET /me)', u.href, { method: 'GET' }, fetchImpl);

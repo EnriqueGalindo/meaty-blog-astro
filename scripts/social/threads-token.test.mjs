@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   authorizeUrl,
+  checkLongLived,
   cleanCode,
   codeToShortLived,
   secretManagerWriter,
@@ -93,7 +94,7 @@ test('the long-lived exchange computes the expiry, and errors never carry secret
 });
 
 test('whoAmI returns the id and username', async () => {
-  const { fetchImpl, calls } = fakeThreads({ '/me': () => json({ id: '123', username: 'meatlo4f' }) });
+  const { fetchImpl, calls } = fakeThreads({ '/v1.0/me': () => json({ id: '123', username: 'meatlo4f' }) });
   assert.deepEqual(await whoAmI({ token: LONG, fetchImpl }), { id: '123', username: 'meatlo4f' });
   assert.equal(calls[0].url.searchParams.get('fields'), 'id,username');
 });
@@ -154,4 +155,29 @@ test('the Secret Manager writer makes the documented REST calls', async () => {
   );
   assert.deepEqual(calls[1].data, { replication: { automatic: {} }, annotations: { 'expires-at': 'x' } });
   assert.equal(Buffer.from(calls[2].data.payload.data, 'base64').toString(), 'value');
+});
+
+test('a long-lived token is checked with debug_token: valid, can post, real expiry', async () => {
+  const now = () => new Date('2027-01-01T00:00:00Z');
+  const in60Days = Date.parse('2027-03-02T00:00:00Z') / 1000;
+  const debug = (data) => fakeThreads({ '/v1.0/debug_token': () => json({ data }) });
+  const good = { type: 'USER', is_valid: true, expires_at: in60Days, scopes: ['threads_basic', 'threads_content_publish'], user_id: '42' };
+
+  const { fetchImpl, calls } = debug(good);
+  const r = await checkLongLived({ token: LONG, fetchImpl, now });
+  assert.equal(r.expiresAt.toISOString(), '2027-03-02T00:00:00.000Z');
+  assert.equal(calls[0].url.searchParams.get('input_token'), LONG);
+  assert.equal(calls[0].url.searchParams.get('access_token'), LONG);
+
+  await assert.rejects(checkLongLived({ token: LONG, fetchImpl: debug({ ...good, is_valid: false }).fetchImpl, now }), /not valid/);
+  await assert.rejects(
+    checkLongLived({ token: LONG, fetchImpl: debug({ ...good, scopes: ['threads_basic'] }).fetchImpl, now }),
+    /lacks the threads_content_publish permission/
+  );
+  await assert.rejects(checkLongLived({ token: LONG, fetchImpl: debug({ ...good, expires_at: 0 }).fetchImpl, now }), /no expiry/);
+  const inAnHour = Date.parse('2027-01-01T01:00:00Z') / 1000;
+  await assert.rejects(
+    checkLongLived({ token: LONG, fetchImpl: debug({ ...good, expires_at: inAnHour }).fetchImpl, now }),
+    /short-lived; use --token/
+  );
 });
