@@ -13,6 +13,9 @@
 // the issue is closed with a note.
 import { PLATFORMS } from './platforms.mjs';
 import { CREDENTIALS, SECRETS_PROJECT, secretManagerGet } from './credentials.mjs';
+import { issueMarker, openIssuesByKey } from './github-issues.mjs';
+
+export { githubIssues } from './github-issues.mjs';
 
 export const EXPIRY_ANNOTATION = 'expires-at';
 export const WARN_DAYS = 14;
@@ -98,8 +101,7 @@ export function assess(secrets, { now = new Date(), warnDays = WARN_DAYS } = {})
   return out;
 }
 
-export const marker = (secretId) => `<!-- ${ISSUE_LABEL} secret=${secretId} -->`;
-const MARKER_RE = new RegExp(`<!-- ${ISSUE_LABEL} secret=([a-z0-9_-]+) -->`, 'i');
+export const marker = (secretId) => issueMarker(ISSUE_LABEL, secretId);
 const EXPIRED_PREFIX = 'Token expired';
 
 /** The title and body of the issue for one due secret. */
@@ -139,18 +141,14 @@ export function issueContent(f) {
 /**
  * Bring the open issues in line with an assessment.
  * @param {ReturnType<typeof assess>} assessment
- * @param {{ listOpenIssues: () => Promise<{ number: number, title: string, body: string }[]>,
+ * @param {{ listOpenIssues: (label: string) => Promise<{ number: number, title: string, body: string }[]>,
  *           createIssue: (i: { title: string, body: string, labels: string[] }) => Promise<{ number: number }>,
  *           updateIssue: (n: number, fields: object) => Promise<void>,
  *           comment: (n: number, body: string) => Promise<void> }} github
  * @returns {Promise<{ action: 'opened' | 'marked expired' | 'kept' | 'closed', secretId: string, number: number }[]>}
  */
 export async function syncIssues({ due, fine }, github) {
-  const open = new Map();
-  for (const issue of await github.listOpenIssues()) {
-    const id = MARKER_RE.exec(issue.body ?? '')?.[1];
-    if (id && !open.has(id)) open.set(id, issue);
-  }
+  const open = await openIssuesByKey(github, ISSUE_LABEL, ISSUE_LABEL);
 
   const actions = [];
   for (const f of due) {
@@ -186,34 +184,5 @@ export function secretAnnotationsReader({ project = SECRETS_PROJECT, auth } = {}
   return async (secretId) => {
     const data = await get(`projects/${project}/secrets/${secretId}`);
     return data === null ? null : (data.annotations ?? {});
-  };
-}
-
-/** The four GitHub calls syncIssues needs, over the REST API. */
-export function githubIssues({ repo, token, fetchImpl = fetch }) {
-  async function api(method, path, body) {
-    const res = await fetchImpl(`https://api.github.com/repos/${repo}${path}`, {
-      method,
-      headers: {
-        accept: 'application/vnd.github+json',
-        authorization: `Bearer ${token}`,
-        'x-github-api-version': '2022-11-28',
-        ...(body ? { 'content-type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(20000),
-    });
-    const text = await res.text();
-    if (!res.ok) throw new Error(`GitHub ${method} ${path} failed (HTTP ${res.status}): ${text.slice(0, 200)}`);
-    return text ? JSON.parse(text) : {};
-  }
-  return {
-    async listOpenIssues() {
-      const issues = await api('GET', `/issues?state=open&labels=${ISSUE_LABEL}&per_page=100`);
-      return issues.filter((i) => !i.pull_request);
-    },
-    createIssue: (issue) => api('POST', '/issues', issue),
-    updateIssue: (n, fields) => api('PATCH', `/issues/${n}`, fields),
-    comment: (n, body) => api('POST', `/issues/${n}/comments`, { body }),
   };
 }

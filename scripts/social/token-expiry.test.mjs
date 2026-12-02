@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assess,
-  githubIssues,
   issueContent,
   marker,
   parseExpiry,
@@ -173,19 +172,4 @@ test('the annotations reader asks for secret metadata, never a version', async (
     throw Object.assign(new Error('404'), { response: { status: 404, data: {} } });
   };
   assert.equal(await secretAnnotationsReader({ auth: auth(notFound) })(BS), null);
-});
-
-test('githubIssues lists labelled open issues without pull requests, authenticated', async () => {
-  const seen = [];
-  const fetchImpl = async (url, init) => {
-    seen.push({ url, init });
-    return new Response(JSON.stringify([{ number: 1, title: 'a', body: '' }, { number: 2, title: 'pr', pull_request: {} }]));
-  };
-  const gh = githubIssues({ repo: 'o/r', token: 'tok', fetchImpl });
-  assert.deepEqual((await gh.listOpenIssues()).map((i) => i.number), [1]);
-  assert.equal(seen[0].url, `https://api.github.com/repos/o/r/issues?state=open&labels=${ISSUE_LABEL}&per_page=100`);
-  assert.equal(seen[0].init.headers.authorization, 'Bearer tok');
-
-  const failing = githubIssues({ repo: 'o/r', token: 'tok', fetchImpl: async () => new Response('nope', { status: 403 }) });
-  await assert.rejects(failing.createIssue({ title: 't', body: 'b', labels: [] }), /GitHub POST \/issues failed \(HTTP 403\)/);
 });
