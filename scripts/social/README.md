@@ -402,6 +402,22 @@ A long-lived token that has expired cannot be refreshed, only replaced by
 getting a new one as above. After storing a token for the first time, rerun
 `scripts/social/grant-ci-access.sh` so CI and the expiry check can see it.
 
+### What gets posted
+
+The Threads adapter (SOCIAL-21) posts the draft's `threads` text with the blog
+post as the **link attachment**. Threads builds the preview card itself from the
+page's Open Graph tags, so nothing is uploaded. Two steps, as Meta documents
+them: create a text container, wait until Threads reports it `FINISHED`, then
+publish it. The ledger records the post's permalink and media ID.
+
+- At most 5 links per post (Threads' limit), counting the attachment once.
+  More is refused before anything is sent.
+- The token goes in the `Authorization` header, never in a URL, and is never
+  printed. An expired or revoked token fails at the first call (`GET /me`), so
+  nothing is created; get a new one with `pnpm social:threads-auth`.
+- `--dry-run` shows the account it would post as (a read-only `GET /me`), where
+  the token was found, and the link. It posts nothing.
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:

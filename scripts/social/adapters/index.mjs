@@ -32,8 +32,10 @@
  */
 
 import { createBlueskyAdapter } from './bluesky.mjs';
+import { createThreadsAdapter } from './threads.mjs';
 
 /** @type {Record<string, Adapter>} Platform key → adapter. */
 export const ADAPTERS = {
   bluesky: createBlueskyAdapter(),
+  threads: createThreadsAdapter(),
 };
