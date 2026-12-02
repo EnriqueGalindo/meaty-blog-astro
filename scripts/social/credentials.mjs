@@ -12,7 +12,8 @@
 // secret, and `--dry-run` reports only where a value was found.
 import { GoogleAuth } from 'google-auth-library';
 
-const PROJECT = process.env.SOCIAL_SECRETS_PROJECT ?? 'meatyblog';
+export const SECRETS_PROJECT = process.env.SOCIAL_SECRETS_PROJECT ?? 'meatyblog';
+const PROJECT = SECRETS_PROJECT;
 
 /**
  * Every credential the adapters may ask for: environment variable → secret ID.
@@ -39,13 +40,25 @@ export class SecretReadError extends Error {}
  * anything else: no credentials, permission denied, network failure.
  */
 export function secretManagerReader({ project = PROJECT, auth } = {}) {
-  let client;
+  const get = secretManagerGet({ auth });
   return async (secretId) => {
-    const url = `https://secretmanager.googleapis.com/v1/projects/${project}/secrets/${secretId}/versions/latest:access`;
+    const data = await get(`projects/${project}/secrets/${secretId}/versions/latest:access`);
+    return data === null ? null : Buffer.from(data.payload.data, 'base64').toString('utf8');
+  };
+}
+
+/**
+ * GET a Secret Manager v1 resource through Application Default Credentials.
+ * Resolves with the JSON body, or null on 404; throws SecretReadError otherwise.
+ * Shared by the value reader above and the metadata reader in token-expiry.mjs.
+ */
+export function secretManagerGet({ auth } = {}) {
+  let client;
+  return async (resource) => {
     try {
       client ??= await (auth ?? new GoogleAuth({ scopes: 'https://www.googleapis.com/auth/cloud-platform' })).getClient();
-      const res = await client.request({ url, timeout: 20000 });
-      return Buffer.from(res.data.payload.data, 'base64').toString('utf8');
+      const res = await client.request({ url: `https://secretmanager.googleapis.com/v1/${resource}`, timeout: 20000 });
+      return res.data;
     } catch (e) {
       const status = e.response?.status;
       if (status === 404) return null;

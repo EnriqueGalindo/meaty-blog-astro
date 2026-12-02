@@ -1,0 +1,47 @@
+name: Social token expiry
+
+# Weekly check (SOCIAL-15): open a GitHub issue for any social token that
+# expires within 14 days or has expired, and close it once a renewal is
+# recorded. See scripts/social/token-expiry.mjs and the README's "Token expiry".
+# Run by hand from the Actions tab or with
+#   gh workflow run social-token-expiry.yml --ref main
+
+on:
+  schedule:
+    - cron: '0 15 * * 1'   # Mondays 15:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check social token expiry
+    runs-on: ubuntu-latest
+    # The environment gives this job its own federation subject,
+    # repo:EnriqueGalindo/meaty-blog-astro:environment:token-expiry, which may
+    # read secret metadata but not values (scripts/social/grant-ci-access.sh).
+    # The environment only deploys from main.
+    environment: token-expiry
+    permissions:
+      contents: read
+      id-token: write   # required for keyless Workload Identity Federation
+      issues: write     # open, update and close token-expiry issues
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: meatyblog
+          workload_identity_provider: projects/200509562639/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+      - name: Enable Corepack (activates pinned pnpm)
+        run: corepack enable
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Check token expiry
+        run: node scripts/social/check-expiry.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

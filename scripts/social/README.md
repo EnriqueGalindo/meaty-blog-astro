@@ -291,6 +291,7 @@ so it gets its own, narrower grant (SOCIAL-14):
 | :-- | :-- |
 | Any run of this repository (branches, pull requests, main) | Read objects in `meatyblog-content` (the build's content) |
 | Runs on `main` only | Read each `social-*` secret; create, update and delete objects under `social-ledger/` |
+| Jobs in the `token-expiry` environment (deploys from `main` only) | Read each `social-*` secret's metadata, never its value (see [Token expiry](#token-expiry)) |
 
 "Runs on `main`" is the federation subject
 `repo:EnriqueGalindo/meaty-blog-astro:ref:refs/heads/main`. Pull requests and
@@ -317,3 +318,55 @@ confirms the Contentful secret and the rest of the bucket are refused. On `main`
 it passes; run from any other branch it fails at the first secret read, as it
 should. `pnpm social:check-access` runs the first two checks locally with your
 own credentials.
+
+## Token expiry
+
+Some platform tokens expire (LinkedIn's about every 60 days; Threads' unless
+refreshed). Bluesky app passwords do not. An expired token fails quietly from a
+reader's point of view (posts just stop appearing), so a weekly check warns
+ahead of time (SOCIAL-15).
+
+**Record when a token expires** as an `expires-at` annotation on its secret,
+an ISO 8601 date (`2027-02-01`, meaning the start of that day, UTC) or a
+timestamp with a zone. Do it when you add the secret and again each time you
+renew it:
+
+```bash
+gcloud secrets update social-<platform>-<what> --project meatyblog \
+  --update-annotations expires-at=2027-02-01
+```
+
+An annotation is metadata, separate from the value. Do not use Secret
+Manager's own expiration setting: it deletes the secret when the time comes.
+To stop tracking a token, remove its annotation:
+`gcloud secrets update <secret> --project meatyblog --remove-annotations expires-at`.
+
+**What the check does.** The **Social token expiry** workflow runs on Mondays
+at 15:00 UTC (and by hand: Actions tab, or
+`gh workflow run social-token-expiry.yml --ref main`). For each secret in
+`CREDENTIALS` with an `expires-at`:
+
+- expiring within 14 days: it opens an issue labelled `token-expiry` that
+  names the platform, the date and the renewal commands;
+- expired: the issue says so (an open warning is retitled, with a comment);
+- renewed to a later date, or the annotation removed: it closes the issue
+  with a note.
+
+There is never more than one open issue per secret. Secrets without
+`expires-at` are ignored. The job runs in the `token-expiry` environment,
+whose identity can read secret metadata but not values. A malformed date or
+unreadable metadata fails the run, so GitHub emails you about it.
+`pnpm social:check-expiry` prints the same report locally without touching
+issues.
+
+**Renew a token:**
+
+1. Get a new token from the platform. The platform's own steps are added with
+   its adapter (Threads: SOCIAL-4, LinkedIn: SOCIAL-6).
+2. Store it as a new version. Paste it at the prompt, then press Ctrl-D:
+
+   ```bash
+   gcloud secrets versions add social-<platform>-<what> --project meatyblog --data-file -
+   ```
+
+3. Record the new `expires-at`, as above. The next weekly run closes the issue.

@@ -20,6 +20,13 @@
 #   - roles/storage.objectUser on the content bucket, conditioned to objects
 #     under social-ledger/ (reads of everything else already come from the
 #     repository-wide objectViewer grant the build uses).
+#
+# The token-expiry workflow (SOCIAL-15) runs in the GitHub environment
+# `token-expiry`, so its subject is `...:environment:token-expiry`. That subject
+# gets roles/secretmanager.viewer on each social-* secret: metadata such as the
+# expires-at annotation, never values. The environment is created here and
+# limited to deployments from main. This part also needs `gh` signed in with
+# admin rights on the repository.
 set -euo pipefail
 
 PROJECT=meatyblog
@@ -29,7 +36,10 @@ REPO=EnriqueGalindo/meaty-blog-astro
 BUCKET=meatyblog-content
 LEDGER_PREFIX=social-ledger/
 
-MAIN="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL}/subject/repo:${REPO}:ref:refs/heads/main"
+SUBJECTS="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL}/subject"
+MAIN="${SUBJECTS}/repo:${REPO}:ref:refs/heads/main"
+EXPIRY_ENV=token-expiry
+EXPIRY="${SUBJECTS}/repo:${REPO}:environment:${EXPIRY_ENV}"
 
 run() {
   printf '+ %s\n' "$*"
@@ -44,7 +54,25 @@ for secret in $secrets; do
   run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
     --member "$MAIN" --role roles/secretmanager.secretAccessor --condition None \
     --format none
+  run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+    --member "$EXPIRY" --role roles/secretmanager.viewer --condition None \
+    --format none
 done
+
+# The token-expiry environment, deployable from main only. PUT is idempotent;
+# adding the branch policy again answers 422, which means it is already there.
+run gh api -X PUT "repos/${REPO}/environments/${EXPIRY_ENV}" --silent --input - <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+JSON
+if ! out=$(gh api -X POST "repos/${REPO}/environments/${EXPIRY_ENV}/deployment-branch-policies" \
+  -f name=main -f type=branch --silent 2>&1); then
+  if [[ "$out" == *"HTTP 422"* ]]; then
+    echo "Environment ${EXPIRY_ENV} already limited to main."
+  else
+    echo "$out" >&2
+    exit 1
+  fi
+fi
 
 # A conditional binding needs policy version 3, which
 # `gcloud storage buckets add-iam-policy-binding` does not request, so edit the
