@@ -418,7 +418,9 @@ Platform credentials are looked up by `credentials.mjs` in this order:
 | `THREADS_ACCESS_TOKEN` | `social-threads-access-token` (stored by `pnpm social:threads-auth`, see [Threads](#threads)) |
 
 Every secret is named `social-<platform>-<what>`, so access can be granted per
-secret and they stand apart from the project's other secrets. Values are never
+secret and they stand apart from the project's other secrets. A secret ending in
+`-app-secret` (a platform app's own secret, such as `social-threads-app-secret`)
+is for local setup commands only: `grant-ci-access.sh` never grants it to CI. Values are never
 printed: errors name the variable and the secret, and `--dry-run` says only
 where each value was found.
 

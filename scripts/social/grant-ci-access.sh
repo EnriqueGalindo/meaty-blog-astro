@@ -15,7 +15,8 @@
 # grant does not cover.
 #
 # What it gets:
-#   - roles/secretmanager.secretAccessor on each social-* secret (not the
+#   - roles/secretmanager.secretAccessor on each social-* secret except
+#     *-app-secret ones (not the
 #     project, so the Contentful secrets stay out of reach);
 #   - roles/storage.objectUser on the content bucket, conditioned to objects
 #     under social-ledger/ (reads of everything else already come from the
@@ -46,7 +47,11 @@ run() {
   "$@"
 }
 
-secrets=$(gcloud secrets list --project "$PROJECT" --filter='name~^projects/.*/secrets/social-' --format='value(name.basename())')
+# Secrets ending in -app-secret (a platform app's own secret, such as
+# social-threads-app-secret) are used only by local setup commands and are never
+# granted to CI.
+secrets=$(gcloud secrets list --project "$PROJECT" --filter='name~^projects/.*/secrets/social-' --format='value(name.basename())' \
+  | grep -v -- '-app-secret$' || true)
 if [[ -z "$secrets" ]]; then
   echo "No social-* secrets in $PROJECT; nothing to grant on Secret Manager." >&2
 fi
