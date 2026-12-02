@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { createBlueskyAdapter, linkFacets, webUrl, MAX_THUMB_BYTES } from './bluesky.mjs';
 import { parseOpenGraph, decodeEntities, fitImage } from '../link-card.mjs';
+import { createCredentials } from '../credentials.mjs';
 
 const PAGE = 'https://example.blog/posts/my-post/';
 const IMAGE = 'https://example.blog/_astro/hero.webp';
@@ -48,8 +49,14 @@ function fakeNet(overrides = {}) {
   return { fetchImpl, calls, xrpcCalls };
 }
 
-const adapterOn = (net, env = ENV) =>
-  createBlueskyAdapter({ env, fetchImpl: net.fetchImpl, now: () => new Date('2026-12-01T12:00:00.000Z') });
+// Secret Manager is faked: by default it holds nothing, so only the env counts.
+const adapterOn = (net, env = ENV, readSecret = async () => null) =>
+  createBlueskyAdapter({
+    env,
+    fetchImpl: net.fetchImpl,
+    now: () => new Date('2026-12-01T12:00:00.000Z'),
+    credentials: createCredentials({ env, readSecret }),
+  });
 const post = (text = 'How much model fits on a 16 GB Mac?') => ({ slug: 'my-post', text, url: PAGE });
 
 test('publish logs in, uploads the card image, and creates a post with a link card', async () => {
@@ -116,10 +123,13 @@ test('facet offsets are UTF-8 bytes, so non-ASCII text before a link shifts them
 
 test('missing credentials fail before any network call, naming what is missing', async () => {
   const net = fakeNet();
-  await assert.rejects(adapterOn(net, {}).publish(post()), /BLUESKY_HANDLE and BLUESKY_APP_PASSWORD/);
+  await assert.rejects(
+    adapterOn(net, {}).publish(post()),
+    /set BLUESKY_HANDLE .* and BLUESKY_APP_PASSWORD \(in \.env, or Secret Manager secret social-bluesky-app-password\)/
+  );
   await assert.rejects(
     adapterOn(net, { BLUESKY_HANDLE: 'author.example' }).publish(post()),
-    (e) => /set BLUESKY_APP_PASSWORD/.test(e.message) && !/BLUESKY_HANDLE and/.test(e.message)
+    (e) => /set BLUESKY_APP_PASSWORD/.test(e.message) && !/BLUESKY_HANDLE \(/.test(e.message)
   );
   assert.equal(net.calls.length, 0);
 });
@@ -178,6 +188,7 @@ test('preview shows the card and account, and never contacts Bluesky', async () 
   const fields = await adapterOn(net).preview(post('See https://example.com/x'));
   assert.deepEqual(fields, {
     account: '@author.example',
+    'app password': 'found in the environment (.env)',
     'card title': 'Jima: Two 2-Bit Models & a 16 GB Mac',
     'card description': 'How I fitted "two" models — and what it cost.',
     'card image': `${IMAGE} (${SMALL_IMAGE.length} bytes image/webp)`,
@@ -186,7 +197,8 @@ test('preview shows the card and account, and never contacts Bluesky', async () 
   assert.equal(net.xrpcCalls().length, 0);
 
   const noCreds = await adapterOn(net, {}).preview(post());
-  assert.equal(noCreds.account, '(BLUESKY_HANDLE not set) — BLUESKY_APP_PASSWORD not set');
+  assert.equal(noCreds.account, '(BLUESKY_HANDLE not set)');
+  assert.match(noCreds['app password'], /^MISSING — set BLUESKY_APP_PASSWORD in \.env or create Secret Manager secret social-bluesky-app-password$/);
 });
 
 test('an oversized card image is resized under the upload limit before upload', async () => {
@@ -239,4 +251,34 @@ test('web URLs use the handle and the record key', () => {
     webUrl('at://did:plc:abc/app.bsky.feed.post/3kabc', 'me.example'),
     'https://bsky.app/profile/me.example/post/3kabc'
   );
+});
+
+test('the app password comes from Secret Manager when it is not in the environment', async () => {
+  const net = fakeNet();
+  const asked = [];
+  const readSecret = async (id) => {
+    asked.push(id);
+    return 'from-secret-manager\n'; // as created with `echo`
+  };
+  await adapterOn(net, { BLUESKY_HANDLE: 'author.example' }, readSecret).publish(post());
+  assert.deepEqual(asked, ['social-bluesky-app-password']);
+  const session = net.xrpcCalls()[0];
+  assert.deepEqual(JSON.parse(session.init.body), { identifier: 'author.example', password: 'from-secret-manager' });
+
+  const fields = await adapterOn(net, { BLUESKY_HANDLE: 'author.example' }, readSecret).preview(post());
+  assert.equal(fields['app password'], 'found in Secret Manager (social-bluesky-app-password)');
+});
+
+test('an unreadable Secret Manager fails before any network call, naming the secret', async () => {
+  const net = fakeNet();
+  const readSecret = async () => {
+    throw new Error('HTTP 403: Permission denied');
+  };
+  await assert.rejects(
+    adapterOn(net, { BLUESKY_HANDLE: 'author.example' }, readSecret).publish(post()),
+    /social-bluesky-app-password could not be read \(HTTP 403: Permission denied\)/
+  );
+  assert.equal(net.calls.length, 0);
+  const fields = await adapterOn(net, { BLUESKY_HANDLE: 'author.example' }, readSecret).preview(post());
+  assert.match(fields['app password'], /^could not check: .*HTTP 403/);
 });

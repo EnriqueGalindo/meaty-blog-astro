@@ -21,6 +21,7 @@
   "dependencies": {
     "@google-cloud/storage": "^7.21.0",
     "astro": "^7.0.3",
+    "google-auth-library": "^9.15.1",
     "gray-matter": "^4.0.3",
     "sharp": "^0.34.5"
   },
