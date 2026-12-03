@@ -18,6 +18,7 @@
     "social:publish": "node --env-file-if-exists=.env scripts/social/publish-cli.mjs",
     "social:record": "node scripts/social/record-cli.mjs",
     "social:threads-auth": "node --env-file-if-exists=.env scripts/social/threads-auth-cli.mjs",
+    "social:linkedin-auth": "node --env-file-if-exists=.env scripts/social/linkedin-auth-cli.mjs",
     "social:threads-refresh": "node scripts/social/threads-refresh-cli.mjs",
     "social:check-access": "node scripts/social/check-access.mjs",
     "social:check-expiry": "node scripts/social/check-expiry.mjs --dry-run",

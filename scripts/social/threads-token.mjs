@@ -11,8 +11,7 @@
 // "Long-Lived Access Tokens"), on graph.threads.com. Tokens, codes and the app
 // secret are never put into an error message: errors carry only the response's
 // own error text, never the request URL or body.
-import { SECRETS_PROJECT, secretManagerRequest } from './credentials.mjs';
-import { EXPIRY_ANNOTATION } from './token-expiry.mjs';
+import { storeToken as storeSecretToken } from './token-store.mjs';
 
 export const THREADS_API = (process.env.THREADS_API_HOST ?? 'https://graph.threads.com').replace(/\/+$/, '');
 export const THREADS_AUTHORIZE = 'https://threads.com/oauth/authorize';
@@ -175,68 +174,8 @@ export async function whoAmI({ token, fetchImpl = fetch }) {
   return { id: String(data.id), username: data.username };
 }
 
-/**
- * Secret Manager writes for one project, through ADC.
- * @returns {{ annotations: (id: string) => Promise<Record<string, string> | null>,
- *             create: (id: string, annotations: Record<string, string>) => Promise<void>,
- *             addVersion: (id: string, value: string) => Promise<void>,
- *             setAnnotations: (id: string, annotations: Record<string, string>) => Promise<void>,
- *             enabledVersions: (id: string) => Promise<string[]>,
- *             destroyVersion: (id: string, version: string) => Promise<void> }}
- */
-export function secretManagerWriter({ project = SECRETS_PROJECT, auth } = {}) {
-  const call = secretManagerRequest({ auth });
-  const path = (id) => `projects/${project}/secrets/${id}`;
-  return {
-    async annotations(id) {
-      const s = await call('GET', path(id));
-      return s === null ? null : (s.annotations ?? {});
-    },
-    async create(id, annotations) {
-      await call('POST', `projects/${project}/secrets?secretId=${encodeURIComponent(id)}`, {
-        replication: { automatic: {} },
-        annotations,
-      });
-    },
-    async addVersion(id, value) {
-      await call('POST', `${path(id)}:addVersion`, { payload: { data: Buffer.from(value, 'utf8').toString('base64') } });
-    },
-    async setAnnotations(id, annotations) {
-      await call('PATCH', `${path(id)}?updateMask=annotations`, { annotations });
-    },
-    /** Enabled versions, newest first, as version numbers (strings). */
-    async enabledVersions(id) {
-      const versions = [];
-      let pageToken;
-      do {
-        const q = new URLSearchParams({ filter: 'state:ENABLED', pageSize: '100' });
-        if (pageToken) q.set('pageToken', pageToken);
-        const res = (await call('GET', `${path(id)}/versions?${q}`)) ?? {};
-        versions.push(...(res.versions ?? []).map((v) => v.name.split('/').pop()));
-        pageToken = res.nextPageToken;
-      } while (pageToken);
-      return versions.sort((a, b) => Number(b) - Number(a));
-    },
-    async destroyVersion(id, version) {
-      await call('POST', `${path(id)}/versions/${version}:destroy`, {});
-    },
-  };
-}
+// The Secret Manager writer moved to ./token-store.mjs; re-exported for callers.
+export { secretManagerWriter } from './token-store.mjs';
 
-/**
- * Store a token as the latest version of `secretId` and record its expiry.
- * Creates the secret if it does not exist; keeps any other annotations.
- * @returns {Promise<{ created: boolean }>}
- */
-export async function storeToken({ token, expiresAt, secrets, secretId = TOKEN_SECRET }) {
-  const expiry = { [EXPIRY_ANNOTATION]: expiresAt.toISOString().replace(/\.\d{3}Z$/, 'Z') };
-  const existing = await secrets.annotations(secretId);
-  if (existing === null) {
-    await secrets.create(secretId, expiry);
-    await secrets.addVersion(secretId, token);
-    return { created: true };
-  }
-  await secrets.addVersion(secretId, token);
-  await secrets.setAnnotations(secretId, { ...existing, ...expiry });
-  return { created: false };
-}
+/** Store a Threads token: ./token-store.mjs storeToken, for TOKEN_SECRET by default. */
+export const storeToken = ({ secretId = TOKEN_SECRET, ...rest }) => storeSecretToken({ secretId, ...rest });

@@ -100,15 +100,25 @@ test('the issue names the platform, the date and how to renew, and carries its m
   const a = issueContent(soon);
   assert.equal(a.title, `Token expiring: LinkedIn (${LI}) on 2027-03-02`);
   assert.match(a.body, /expires on 2027-03-02\*\*, in 1 day\./);
-  assert.match(a.body, new RegExp(`gcloud secrets versions add ${LI} --project meatyblog --data-file -`));
-  assert.match(a.body, new RegExp(`gcloud secrets update ${LI} --project meatyblog --update-annotations expires-at=YYYY-MM-DD`));
-  assert.match(a.body, /README\.md#token-expiry/);
+  // LinkedIn and Threads have their own renewal command.
+  assert.match(a.body, /\[renewal steps\]\(https:\/\/github\.com\/.+README\.md#renewing-it\)/);
+  assert.match(a.body, /```bash\npnpm social:linkedin-auth\n```/);
+  assert.doesNotMatch(a.body, /gcloud secrets versions add/);
   assert.ok(a.body.endsWith(marker(LI)));
+
+  // A secret without one gets the generic gcloud steps.
+  const OTHER = 'social-x-access-token';
+  const [other] = assess([expiring(OTHER, '2027-03-02')], { now: NOW }).due;
+  const o = issueContent(other);
+  assert.match(o.body, new RegExp(`gcloud secrets versions add ${OTHER} --project meatyblog --data-file -`));
+  assert.match(o.body, new RegExp(`gcloud secrets update ${OTHER} --project meatyblog --update-annotations expires-at=YYYY-MM-DD`));
+  assert.match(o.body, /README\.md#token-expiry/);
 
   const [gone] = assess([expiring(TH, '2027-02-20')], { now: NOW }).due;
   const b = issueContent(gone);
   assert.equal(b.title, `Token expired: Threads (${TH}) on 2027-02-20`);
   assert.match(b.body, /expired on 2027-02-20\*\*\. Posts to Threads fail until it is renewed\./);
+  assert.match(b.body, /pnpm social:threads-auth --long-lived/);
 });
 
 test('syncIssues opens one issue per due secret and never a duplicate', async () => {

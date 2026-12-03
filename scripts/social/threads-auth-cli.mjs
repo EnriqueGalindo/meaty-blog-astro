@@ -29,6 +29,7 @@ import {
   whoAmI,
 } from './threads-token.mjs';
 import { secretManagerReader, SecretReadError } from './credentials.mjs';
+import { PromptCancelled, promptHidden } from './token-store.mjs';
 
 const args = process.argv.slice(2);
 const tokenMode = args.includes('--token');
@@ -40,42 +41,6 @@ if (args.some((a) => a !== '--token' && a !== '--long-lived') || (tokenMode && l
 
 const appId = process.env.THREADS_APP_ID;
 const redirectUri = process.env.THREADS_REDIRECT_URI || 'https://meaty.blog/';
-
-/** Read one line without echoing it. Falls back to plain stdin when piped. */
-function promptHidden(question) {
-  const stdin = process.stdin;
-  if (!stdin.isTTY) {
-    return new Promise((resolve) => {
-      let data = '';
-      stdin.setEncoding('utf8');
-      stdin.on('data', (c) => (data += c));
-      stdin.on('end', () => resolve(data.trim()));
-    });
-  }
-  return new Promise((resolve, reject) => {
-    process.stdout.write(question);
-    let value = '';
-    const done = (fn) => {
-      stdin.setRawMode(false);
-      stdin.pause();
-      stdin.off('data', onData);
-      process.stdout.write('\n');
-      fn();
-    };
-    const onData = (chunk) => {
-      for (const c of chunk) {
-        if (c === '\r' || c === '\n') return done(() => resolve(value.trim()));
-        if (c === '\u0003' || c === '\u0004') return done(() => reject(new ThreadsAuthError('cancelled')));
-        if (c === '\u007f' || c === '\b') value = value.slice(0, -1);
-        else value += c;
-      }
-    };
-    stdin.setRawMode(true);
-    stdin.setEncoding('utf8');
-    stdin.resume();
-    stdin.on('data', onData);
-  });
-}
 
 async function appSecret() {
   const value = (await secretManagerReader()(APP_SECRET_SECRET))?.replace(/\r?\n$/, '');
@@ -122,7 +87,7 @@ try {
       `${created ? ' (created)' : ' (new version)'}. It expires on ${long.expiresAt.toISOString().slice(0, 10)}.`
   );
 } catch (e) {
-  if (!(e instanceof ThreadsAuthError) && !(e instanceof SecretReadError)) throw e;
+  if (!(e instanceof ThreadsAuthError) && !(e instanceof SecretReadError) && !(e instanceof PromptCancelled)) throw e;
   console.error(`social:threads-auth: ${e.message}`);
   process.exit(1);
 }

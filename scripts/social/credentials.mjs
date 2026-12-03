@@ -24,6 +24,8 @@ export const CREDENTIALS = {
   BLUESKY_APP_PASSWORD: 'social-bluesky-app-password',
   // Long-lived (60 days); stored by `pnpm social:threads-auth` (SOCIAL-20).
   THREADS_ACCESS_TOKEN: 'social-threads-access-token',
+  // 60 days, not refreshable; stored by `pnpm social:linkedin-auth` (SOCIAL-23).
+  LINKEDIN_ACCESS_TOKEN: 'social-linkedin-access-token',
 };
 
 export class CredentialError extends Error {
