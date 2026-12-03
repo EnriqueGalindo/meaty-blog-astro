@@ -217,7 +217,7 @@ or failed post makes it `1`.
 ### Scheduled publishing
 
 The **Social publish** workflow (`.github/workflows/social-publish.yml`,
-SOCIAL-17) runs `--pending` on `main` every 30 minutes, at :13 and :43. So:
+SOCIAL-17) runs `--pending` on `main` every 30 minutes, at :11 and :41. So:
 
 1. **Approve** by merging the pull request that adds `social/<slug>.yaml` with
    `approved: true`. Only `main` publishes, so a draft on a branch never posts.
@@ -641,7 +641,7 @@ To stop tracking a token, remove its annotation:
 `gcloud secrets update <secret> --project meatyblog --remove-annotations expires-at`.
 
 **What the check does.** The **Social token expiry** workflow runs on Mondays
-at 15:00 UTC (and by hand: Actions tab, or
+at 15:07 UTC (and by hand: Actions tab, or
 `gh workflow run social-token-expiry.yml --ref main`). For each secret in
 `CREDENTIALS` with an `expires-at`:
 

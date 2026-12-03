@@ -11,7 +11,7 @@ name: Social token refresh
 
 on:
   schedule:
-    - cron: '27 15 * * 3'   # Wednesdays 15:27 UTC
+    - cron: '29 15 * * 3'   # Wednesdays 15:29 UTC
   workflow_dispatch:
     inputs:
       check_only:
@@ -36,12 +36,12 @@ jobs:
       id-token: write   # required for keyless Workload Identity Federation
       issues: write     # open and close the refresh-failure issue
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - name: Authenticate to Google Cloud (Workload Identity Federation)
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           project_id: meatyblog
           workload_identity_provider: projects/200509562639/locations/global/workloadIdentityPools/github-pool/providers/github-provider
