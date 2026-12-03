@@ -21,8 +21,17 @@ export const EXPIRY_ANNOTATION = 'expires-at';
 export const WARN_DAYS = 14;
 export const ISSUE_LABEL = 'token-expiry';
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RENEW_DOCS =
-  'https://github.com/EnriqueGalindo/meaty-blog-astro/blob/main/scripts/social/README.md#token-expiry';
+const README = 'https://github.com/EnriqueGalindo/meaty-blog-astro/blob/main/scripts/social/README.md';
+const RENEW_DOCS = `${README}#token-expiry`;
+
+/**
+ * Secrets with their own renewal command, which stores the token and records
+ * its expiry in one step. Others get the generic gcloud steps.
+ */
+const RENEW_COMMANDS = {
+  'social-threads-access-token': { command: 'pnpm social:threads-auth --long-lived', docs: `${README}#getting-a-token` },
+  'social-linkedin-access-token': { command: 'pnpm social:linkedin-auth', docs: `${README}#renewing-it` },
+};
 
 /** Every secret the adapters use; the ones with an expiry are checked. */
 export const SOCIAL_SECRETS = Object.values(CREDENTIALS);
@@ -113,25 +122,39 @@ export function issueContent(f) {
   const status = f.expired
     ? `The ${f.platform} token in Secret Manager secret \`${f.secretId}\` **expired on ${when}**. Posts to ${f.platform} fail until it is renewed.`
     : `The ${f.platform} token in Secret Manager secret \`${f.secretId}\` **expires on ${when}**, in ${f.daysLeft} day${f.daysLeft === 1 ? '' : 's'}.`;
+  const own = RENEW_COMMANDS[f.secretId];
+  const steps = own
+    ? [
+        `**To renew**, follow the ${f.platform} [renewal steps](${own.docs}): get a new token, then run`,
+        '',
+        '```bash',
+        own.command,
+        '```',
+        '',
+        'and paste it at the prompt. It checks the token and records its new expiry; the weekly token check then closes this issue.',
+      ]
+    : [
+        '**To renew** (needs a current `gcloud auth login`; details per platform in the [README](' + RENEW_DOCS + ')):',
+        '',
+        `1. Get a new token from ${f.platform}.`,
+        '2. Store it as a new version. Paste it at the prompt, then press Ctrl-D:',
+        '',
+        '   ```bash',
+        `   gcloud secrets versions add ${f.secretId} --project ${SECRETS_PROJECT} --data-file -`,
+        '   ```',
+        '',
+        '3. Record its new expiry date:',
+        '',
+        '   ```bash',
+        `   gcloud secrets update ${f.secretId} --project ${SECRETS_PROJECT} --update-annotations ${EXPIRY_ANNOTATION}=YYYY-MM-DD`,
+        '   ```',
+        '',
+        'The weekly token check closes this issue once the new date is recorded.',
+      ];
   const body = [
     status,
     '',
-    '**To renew** (needs a current `gcloud auth login`; details per platform in the [README](' + RENEW_DOCS + ')):',
-    '',
-    `1. Get a new token from ${f.platform}.`,
-    '2. Store it as a new version. Paste it at the prompt, then press Ctrl-D:',
-    '',
-    '   ```bash',
-    `   gcloud secrets versions add ${f.secretId} --project ${SECRETS_PROJECT} --data-file -`,
-    '   ```',
-    '',
-    '3. Record its new expiry date:',
-    '',
-    '   ```bash',
-    `   gcloud secrets update ${f.secretId} --project ${SECRETS_PROJECT} --update-annotations ${EXPIRY_ANNOTATION}=YYYY-MM-DD`,
-    '   ```',
-    '',
-    'The weekly token check closes this issue once the new date is recorded.',
+    ...steps,
     '',
     marker(f.secretId),
   ].join('\n');

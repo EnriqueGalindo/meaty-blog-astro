@@ -450,6 +450,65 @@ pnpm social:threads-refresh           # refresh now, with your own credentials
 gh workflow run social-token-refresh.yml --ref main   # or in CI
 ```
 
+## LinkedIn
+
+### Setup
+
+LinkedIn tokens come from a LinkedIn developer app with two self-serve
+products. Posting to your own profile needs no review beyond accepting their
+terms. One-time setup (SOCIAL-23):
+
+1. **Create the app** at [linkedin.com/developers/apps](https://www.linkedin.com/developers/apps).
+   LinkedIn asks for a **LinkedIn Page** the app belongs to, and that page's
+   admin verifies the app (Settings tab). Any page you administer works; it only
+   owns the app, and posts still go to your personal profile.
+2. **Products:** on the Products tab, request **Share on LinkedIn**
+   (`w_member_social`) and **Sign In with LinkedIn using OpenID Connect**
+   (`openid`, `profile`). Both are self-serve and granted at once.
+3. **Client ID:** from the Auth tab, put the Client ID in `.env` as
+   `LINKEDIN_CLIENT_ID`. It is public.
+4. **Client secret:** also on the Auth tab. Put it in Secret Manager; paste it
+   at the prompt, then press Ctrl-D twice. Only `pnpm social:linkedin-auth`
+   reads it, to ask LinkedIn about a token; CI is never granted it.
+
+   ```bash
+   gcloud secrets create social-linkedin-app-secret \
+     --project meatyblog --replication-policy automatic --data-file -
+   ```
+
+### Getting a token
+
+In the developer portal's [Token Generator](https://www.linkedin.com/developers/tools/oauth/token-generator),
+pick the app, tick `openid`, `profile` and `w_member_social`, approve the
+request, and copy the token. Then run:
+
+```bash
+pnpm social:linkedin-auth
+```
+
+and paste the token at the prompt; what you paste is hidden. The command asks
+LinkedIn about the token (`POST /oauth/v2/introspectToken`, with the app's
+client ID and secret): it must be active, carry all three scopes, and expire
+more than a day from now. It then reads whose profile it is
+(`GET /v2/userinfo`) and stores the token as the latest version of
+`social-linkedin-access-token`, with its real expiry in the `expires-at`
+annotation, keeping only the two newest versions. It prints only your name and
+the expiry date.
+
+After storing a token for the first time, rerun
+`scripts/social/grant-ci-access.sh` so CI and the expiry check can see it.
+
+### Renewing it
+
+LinkedIn tokens last **60 days** and cannot be refreshed: LinkedIn offers
+refresh tokens to approved partners only. So about every two months the weekly
+[token expiry](#token-expiry) check opens an issue 14 days ahead, and renewing
+is the same two steps: generate a new token in the Token Generator, then run
+`pnpm social:linkedin-auth` again. Nothing else changes.
+
+Asking for a different set of scopes than before invalidates every earlier
+token, so always tick the same three.
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:
@@ -464,6 +523,7 @@ Platform credentials are looked up by `credentials.mjs` in this order:
 | :-- | :-- |
 | `BLUESKY_APP_PASSWORD` | `social-bluesky-app-password` |
 | `THREADS_ACCESS_TOKEN` | `social-threads-access-token` (stored by `pnpm social:threads-auth`, see [Threads](#threads)) |
+| `LINKEDIN_ACCESS_TOKEN` | `social-linkedin-access-token` (stored by `pnpm social:linkedin-auth`, see [LinkedIn](#linkedin)) |
 
 Every secret is named `social-<platform>-<what>`, so access can be granted per
 secret and they stand apart from the project's other secrets. A secret ending in
@@ -559,7 +619,8 @@ at 15:00 UTC (and by hand: Actions tab, or
 `CREDENTIALS` with an `expires-at`:
 
 - expiring within 14 days: it opens an issue labelled `token-expiry` that
-  names the platform, the date and the renewal commands;
+  names the platform, the date and how to renew (the platform's own command
+  for Threads and LinkedIn, otherwise the `gcloud` steps below);
 - expired: the issue says so (an open warning is retitled, with a comment);
 - renewed to a later date, or the annotation removed: it closes the issue
   with a note.
@@ -573,8 +634,11 @@ issues.
 
 **Renew a token:**
 
-1. Get a new token from the platform. The platform's own steps are added with
-   its adapter (Threads: SOCIAL-4, LinkedIn: SOCIAL-6).
+For Threads and LinkedIn, use their own command, which also records the
+expiry: [Threads](#getting-a-token), [LinkedIn](#renewing-it). For any other
+token:
+
+1. Get a new token from the platform.
 2. Store it as a new version. Paste it at the prompt, then press Ctrl-D:
 
    ```bash

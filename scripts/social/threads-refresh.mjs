@@ -14,6 +14,7 @@
 // closed by the next run that finds the token healthy.
 import { issueMarker, openIssuesByKey } from './github-issues.mjs';
 import { TOKEN_SECRET, inspectToken, refreshLongLived, storeToken } from './threads-token.mjs';
+import { pruneVersions } from './token-store.mjs';
 
 export const REFRESH_LABEL = 'social-token-refresh';
 export const MIN_AGE_MS = 24 * 60 * 60 * 1000;
@@ -53,9 +54,7 @@ export async function refreshThreadsToken({ readToken, secrets, mask = () => {},
   await storeToken({ token: fresh.accessToken, expiresAt: fresh.expiresAt, secrets });
 
   // Only after the new token is stored: keep the newest versions, destroy the rest.
-  const enabled = await secrets.enabledVersions(TOKEN_SECRET);
-  const pruned = enabled.slice(KEEP_VERSIONS);
-  for (const v of pruned) await secrets.destroyVersion(TOKEN_SECRET, v);
+  const pruned = await pruneVersions({ secrets, secretId: TOKEN_SECRET, keep: KEEP_VERSIONS });
   return { action: 'refreshed', expiresAt: fresh.expiresAt, pruned };
 }
 
