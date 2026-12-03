@@ -12,7 +12,7 @@
 // updated; once a renewal records a later date (or the annotation is removed),
 // the issue is closed with a note.
 import { PLATFORMS } from './platforms.mjs';
-import { CREDENTIALS, SECRETS_PROJECT, secretManagerGet } from './credentials.mjs';
+import { CREDENTIALS, GITHUB_DISPATCH_SECRET, SECRETS_PROJECT, secretManagerGet } from './credentials.mjs';
 import { issueMarker, openIssuesByKey } from './github-issues.mjs';
 
 export { githubIssues } from './github-issues.mjs';
@@ -31,10 +31,11 @@ const RENEW_DOCS = `${README}#token-expiry`;
 const RENEW_COMMANDS = {
   'social-threads-access-token': { command: 'pnpm social:threads-auth --long-lived', docs: `${README}#getting-a-token` },
   'social-linkedin-access-token': { command: 'pnpm social:linkedin-auth', docs: `${README}#renewing-it` },
+  'social-github-dispatch-token': { command: 'pnpm social:scheduler-setup', docs: `${README}#cloud-scheduler` },
 };
 
-/** Every secret the adapters use; the ones with an expiry are checked. */
-export const SOCIAL_SECRETS = Object.values(CREDENTIALS);
+/** Every secret the adapters use, and the scheduler's GitHub token; the ones with an expiry are checked. */
+export const SOCIAL_SECRETS = [...Object.values(CREDENTIALS), GITHUB_DISPATCH_SECRET];
 
 /**
  * Parse an `expires-at` annotation. A bare date means the start of that day,
@@ -57,7 +58,7 @@ export function parseExpiry(value) {
 /** social-linkedin-access-token -> LinkedIn */
 export function platformOf(secretId) {
   const key = secretId.replace(/^social-/, '').split('-')[0];
-  return PLATFORMS[key]?.label ?? key;
+  return PLATFORMS[key]?.label ?? (key === 'github' ? 'GitHub' : key);
 }
 
 const day = (d) => d.toISOString().slice(0, 10);

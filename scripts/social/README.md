@@ -217,7 +217,8 @@ or failed post makes it `1`.
 ### Scheduled publishing
 
 The **Social publish** workflow (`.github/workflows/social-publish.yml`,
-SOCIAL-17) runs `--pending` on `main` every 30 minutes, at :11 and :41. So:
+SOCIAL-17) runs `--pending` on `main` every 30 minutes, at :11 and :41. Google
+Cloud Scheduler starts it (see [Cloud Scheduler](#cloud-scheduler)). So:
 
 1. **Approve** by merging the pull request that adds `social/<slug>.yaml` with
    `approved: true`. Only `main` publishes, so a draft on a branch never posts.
@@ -241,11 +242,56 @@ gh workflow run social-publish.yml --ref main -f dry_run=true   # preview
 gh workflow run social-publish.yml --ref main                   # publish now
 ```
 
-Two things to know:
+### Cloud Scheduler
 
-- GitHub can start scheduled runs several minutes late.
-- GitHub pauses scheduled workflows in a repository with no commits for 60 days.
-  Any push re-enables them, as does the button on the workflow's page.
+The workflows also carry GitHub `schedule:` triggers, but GitHub's scheduler
+never fired them for this repository, and even when it works it is
+best-effort (late, sometimes skipped). So three **Google Cloud Scheduler** jobs
+in `meatyblog` (region `us-central1`) start them instead, by asking GitHub to
+run the workflow on `main`, as the "Run workflow" button does (SOCIAL-29):
+
+| Job | Starts | When (UTC) |
+| :-- | :-- | :-- |
+| `social-publish` | Social publish | :11 and :41 every hour |
+| `social-token-expiry` | Social token expiry | Mondays 15:07 |
+| `social-token-refresh` | Social token refresh | Wednesdays 15:29 |
+
+If GitHub's own schedule starts working too, a run may start twice; the
+publish lock makes the second wait and then find nothing to do.
+
+Each job authenticates to GitHub with a **fine-grained personal access token**
+that can only run this repository's workflows. Create it at GitHub → Settings →
+Developer settings → [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new):
+
+- **Repository access:** only `EnriqueGalindo/meaty-blog-astro`.
+- **Permissions:** Repository → **Actions: Read and write**. Nothing else.
+- **Expiration:** a year. The weekly [token expiry](#token-expiry) check warns
+  14 days ahead.
+
+Then set everything up (needs a current `gcloud auth application-default login`
+with owner rights on `meatyblog`):
+
+```bash
+pnpm social:scheduler-setup
+```
+
+and paste the token at the hidden prompt. The command checks it with GitHub
+and starts one **Social access check** run with it, which proves it can start
+workflows and not only read them (a read-only Actions permission is refused
+here, not at 03:00 by the scheduler). It then stores the token in Secret
+Manager secret `social-github-dispatch-token` with its expiry, turns on the
+Cloud Scheduler API, and creates or updates the three jobs. To renew, create a new token and run the same command;
+`--use-stored` reapplies the jobs with the token already stored.
+
+The token is also kept in each job's request headers, where only people with
+access to the `meatyblog` project can see it. CI never reads it:
+`grant-ci-access.sh` lets the expiry job see its expiry date, not its value.
+Three jobs are within Cloud Scheduler's free tier.
+
+**Check the jobs:** Google Cloud console → Cloud Scheduler, or
+`gcloud scheduler jobs list --project meatyblog --location us-central1`. A
+failed start (an expired token, say) shows there as a failed attempt, and the
+missing run is visible in the Actions tab.
 
 If credentials fail in CI, the **Social access check** workflow
 ([CI access](#ci-access)) shows which part is broken.
@@ -648,7 +694,7 @@ so it gets its own, narrower grant (SOCIAL-14):
 | Who | Can |
 | :-- | :-- |
 | Any run of this repository (branches, pull requests, main) | Read objects in `meatyblog-content` (the build's content) |
-| Runs on `main` only | Read each `social-*` secret; create, update and delete objects under `social-ledger/` |
+| Runs on `main` only | Read each `social-*` secret except app secrets and the scheduler's GitHub token; create, update and delete objects under `social-ledger/` |
 | Jobs in the `token-expiry` environment (deploys from `main` only) | Read each `social-*` secret's metadata, never its value (see [Token expiry](#token-expiry)) |
 | Jobs in the `token-refresh` environment (deploys from `main` only) | Read, add versions to, update and prune `social-threads-access-token` only (see [Token refresh](#token-refresh)) |
 

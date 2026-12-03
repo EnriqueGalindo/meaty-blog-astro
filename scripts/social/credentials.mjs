@@ -30,6 +30,10 @@ export const CREDENTIALS = {
   X_REFRESH_TOKEN: 'social-x-refresh-token',
 };
 
+// The GitHub token Cloud Scheduler uses to start the workflows (SOCIAL-29).
+// Not in CREDENTIALS: no adapter or CI job reads it; only its expiry is checked.
+export const GITHUB_DISPATCH_SECRET = 'social-github-dispatch-token';
+
 export class CredentialError extends Error {
   constructor(message, options) {
     super(message, options);

@@ -66,10 +66,15 @@ secrets=$(gcloud secrets list --project "$PROJECT" --filter='name~^projects/.*/s
 if [[ -z "$secrets" ]]; then
   echo "No social-* secrets in $PROJECT; nothing to grant on Secret Manager." >&2
 fi
+# The scheduler's GitHub token (SOCIAL-29) is read only by Cloud Scheduler: CI
+# may see its expiry (the token-expiry job), never its value.
+NOT_FOR_CI="social-github-dispatch-token"
 for secret in $secrets; do
-  run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
-    --member "$MAIN" --role roles/secretmanager.secretAccessor --condition None \
-    --format none
+  if [[ " $NOT_FOR_CI " != *" $secret "* ]]; then
+    run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+      --member "$MAIN" --role roles/secretmanager.secretAccessor --condition None \
+      --format none
+  fi
   run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
     --member "$EXPIRY" --role roles/secretmanager.viewer --condition None \
     --format none
