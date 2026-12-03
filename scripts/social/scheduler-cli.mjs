@@ -5,15 +5,16 @@
 // Asks for a fine-grained GitHub token at a hidden prompt (this repository
 // only, Actions read and write), checks it with GitHub, stores it in Secret
 // Manager secret social-github-dispatch-token with its expiry, turns on the
-// Cloud Scheduler API, creates or updates the three jobs, and starts one
-// Social publish run to prove the chain works. --use-stored skips the prompt
+// Cloud Scheduler API and creates or updates the three jobs. Before storing
+// anything it starts one Social access check run, to prove the token can start
+// workflows and not only read them. --use-stored skips the prompt
 // and reapplies the jobs with the stored token.
 //
 // Needs a current `gcloud auth application-default login` with owner rights on
 // meatyblog. Prints no token.
 import { GITHUB_DISPATCH_SECRET, secretManagerReader, SecretReadError } from './credentials.mjs';
 import { PromptCancelled, promptHidden, pruneVersions, secretManagerWriter, storeToken } from './token-store.mjs';
-import { JOBS, REPO, SchedulerError, checkGithubToken, cloudScheduler, jobResource } from './scheduler.mjs';
+import { JOBS, REPO, SchedulerError, checkGithubToken, cloudScheduler, dispatchWorkflow, jobResource } from './scheduler.mjs';
 
 const args = process.argv.slice(2);
 const useStored = args.includes('--use-stored');
@@ -33,7 +34,9 @@ try {
     if (!token) throw new SchedulerError('no token entered');
   }
   const { expiresAt } = await checkGithubToken({ token });
-  console.log(`social:scheduler-setup: GitHub accepts the token; it expires ${day(expiresAt)}.`);
+  // Reading the workflows is not enough: prove the token can start one.
+  await dispatchWorkflow({ token });
+  console.log(`social:scheduler-setup: GitHub accepts the token and it can start workflows (one Social access check run started); it expires ${day(expiresAt)}.`);
 
   if (!useStored) {
     const secrets = secretManagerWriter();
@@ -48,8 +51,7 @@ try {
     const action = await scheduler.upsert(jobResource(job, { token }));
     console.log(`social:scheduler-setup: ${action} job ${job.id} (${job.what}).`);
   }
-  await scheduler.run('social-publish');
-  console.log('social:scheduler-setup: started one Social publish run through the scheduler; it appears in the Actions tab within a minute.');
+  console.log('social:scheduler-setup: the next Social publish run starts at :11 or :41 (UTC); check the Actions tab after that.');
 } catch (e) {
   if (!(e instanceof SchedulerError) && !(e instanceof SecretReadError) && !(e instanceof PromptCancelled)) throw e;
   console.error(`social:scheduler-setup: ${e.message}`);

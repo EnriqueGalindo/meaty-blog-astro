@@ -275,11 +275,12 @@ with owner rights on `meatyblog`):
 pnpm social:scheduler-setup
 ```
 
-and paste the token at the hidden prompt. The command checks it with GitHub,
-stores it in Secret Manager secret `social-github-dispatch-token` with its
-expiry, turns on the Cloud Scheduler API, creates or updates the three jobs,
-and starts one Social publish run through the scheduler to prove the chain
-works. To renew, create a new token and run the same command;
+and paste the token at the hidden prompt. The command checks it with GitHub
+and starts one **Social access check** run with it, which proves it can start
+workflows and not only read them (a read-only Actions permission is refused
+here, not at 03:00 by the scheduler). It then stores the token in Secret
+Manager secret `social-github-dispatch-token` with its expiry, turns on the
+Cloud Scheduler API, and creates or updates the three jobs. To renew, create a new token and run the same command;
 `--use-stored` reapplies the jobs with the token already stored.
 
 The token is also kept in each job's request headers, where only people with

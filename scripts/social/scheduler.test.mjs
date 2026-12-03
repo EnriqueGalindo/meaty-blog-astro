@@ -1,7 +1,7 @@
 // Tests for the Cloud Scheduler setup (SOCIAL-29). GitHub and Google are faked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JOBS, REPO, checkGithubToken, cloudScheduler, jobResource } from './scheduler.mjs';
+import { JOBS, REPO, checkGithubToken, cloudScheduler, dispatchWorkflow, jobResource } from './scheduler.mjs';
 import { SOCIAL_SECRETS, issueContent, assess, platformOf } from './token-expiry.mjs';
 import { CREDENTIALS, GITHUB_DISPATCH_SECRET } from './credentials.mjs';
 
@@ -9,7 +9,7 @@ const TOKEN = 'github_pat_test_value';
 
 const githubAnswer = (status, headers = {}) => async (url, init) => {
   githubAnswer.last = { url, init };
-  return new Response('{}', { status, headers });
+  return new Response(status === 204 ? null : '{}', { status, headers });
 };
 
 test('a token GitHub accepts comes back with its expiry from the response header', async () => {
@@ -97,4 +97,12 @@ test('the GitHub token is checked for expiry but is not a credential CI reads', 
   assert.match(title, /Token expiring: GitHub \(social-github-dispatch-token\)/);
   assert.match(body, /```bash\npnpm social:scheduler-setup\n```/);
   assert.match(body, /README\.md#cloud-scheduler/);
+});
+
+test('the setup proves the token can start a workflow, and names the fix when it cannot', async () => {
+  await dispatchWorkflow({ token: TOKEN, fetchImpl: githubAnswer(204) });
+  assert.equal(githubAnswer.last.url, `https://api.github.com/repos/${REPO}/actions/workflows/social-access-check.yml/dispatches`);
+  assert.equal(githubAnswer.last.init.method, 'POST');
+  assert.deepEqual(JSON.parse(githubAnswer.last.init.body), { ref: 'main' });
+  await assert.rejects(dispatchWorkflow({ token: TOKEN, fetchImpl: githubAnswer(403) }), /can read the workflows but not start them: set its Actions permission to "Read and write"/);
 });

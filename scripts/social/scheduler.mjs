@@ -55,6 +55,34 @@ export async function checkGithubToken({ token, repo = REPO, fetchImpl = fetch }
   return { expiresAt: expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt : null };
 }
 
+/**
+ * Prove the token can start workflows, not just read them: dispatch one run of
+ * `workflow` on main (the harmless Social access check by default). GitHub
+ * answers 204; 403 means the token's Actions permission is read-only.
+ */
+export async function dispatchWorkflow({ token, workflow = 'social-access-check.yml', repo = REPO, fetchImpl = fetch }) {
+  let res;
+  try {
+    res = await fetchImpl(`${GITHUB_API}/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (e) {
+    throw new SchedulerError(`starting ${workflow} failed: ${e.message}`);
+  }
+  if (res.status === 403) {
+    throw new SchedulerError('this token can read the workflows but not start them: set its Actions permission to "Read and write"');
+  }
+  if (res.status !== 204) throw new SchedulerError(`starting ${workflow} failed (HTTP ${res.status})`);
+}
+
 /** The Cloud Scheduler job resource for one timer. */
 export function jobResource(job, { token, project = SECRETS_PROJECT, region = REGION, repo = REPO }) {
   return {
