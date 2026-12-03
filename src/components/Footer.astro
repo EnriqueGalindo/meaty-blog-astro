@@ -2,16 +2,59 @@
 // Site footer — shared chrome / contentinfo (MEAT-26 / D6).
 //
 // Renders on every page (BaseLayout), after <main>. Matches the D1 mockup: a
-// single centered brand line on cream with a heavy ink top rule. Socials are
-// intentionally omitted for MVP (G2); the author/bio section is deferred to ride
-// with its content (MEAT-43). Copyright year is derived at build so it stays
-// current.
+// single centered brand line on cream with a heavy ink top rule, under a row of
+// the author's profiles (site.socials) as rel="me" links. Copyright year is
+// derived at build so it stays current.
+//
+// Profile logos are Simple Icons (CC0, simple-icons@16.39.0), except LinkedIn,
+// which Simple Icons dropped: that one is Bootstrap Icons (MIT,
+// bootstrap-icons@1.13.2). Astro's SVG components inline them, drawn in
+// currentColor so they take the footer's ink. The link's aria-label carries the
+// name; a profile without an icon shows its label instead.
 import { SITE_TITLE } from '../consts';
+import { site } from '../config/site';
+import Bluesky from '../assets/icons/bluesky.svg';
+import Threads from '../assets/icons/threads.svg';
+import X from '../assets/icons/x.svg';
+import LinkedIn from '../assets/icons/linkedin.svg';
+import GitHub from '../assets/icons/github.svg';
+import HuggingFace from '../assets/icons/huggingface.svg';
+
+const icons: Record<string, typeof Bluesky> = {
+  Bluesky,
+  Threads,
+  X,
+  LinkedIn,
+  GitHub,
+  'Hugging Face': HuggingFace,
+};
 
 const year = new Date().getFullYear();
 ---
 
 <footer class="site-footer">
+  <nav class="site-footer__socials" aria-label="Elsewhere">
+    <ul>
+      {
+        site.socials.map(({ label, href }) => {
+          const Icon = icons[label];
+          return (
+            <li>
+              {Icon ? (
+                <a href={href} rel="me noopener" aria-label={label} title={label}>
+                  <Icon width={22} height={22} fill="currentColor" aria-hidden="true" role="presentation" />
+                </a>
+              ) : (
+                <a href={href} rel="me noopener">
+                  {label}
+                </a>
+              )}
+            </li>
+          );
+        })
+      }
+    </ul>
+  </nav>
   <p class="site-footer__line">
     <b class="site-footer__brand"><span aria-hidden="true">🥩</span> {SITE_TITLE}</b>
     &mdash; getting into the meat of it &middot; all cuts inspected &middot; &copy; {year}
@@ -24,6 +67,34 @@ const year = new Date().getFullYear();
     padding: var(--space-6) var(--space-5);
     border-top: var(--border-heavy) solid var(--color-text);
     text-align: center;
+  }
+  .site-footer__socials ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2) var(--space-5);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+  .site-footer__socials a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem; /* 44px touch target */
+    min-width: 2.75rem;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: var(--fs-meta);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--color-text);
+    text-underline-offset: 0.2em;
+    transition: color 0.15s ease;
+  }
+  .site-footer__socials a:hover,
+  .site-footer__socials a:focus-visible {
+    color: var(--color-accent);
   }
   .site-footer__line {
     margin: 0;

@@ -29,6 +29,12 @@ export interface SiteConfig {
     bio: readonly string[];
     photo: ImageMetadata;
   };
+  /**
+   * The author's public profiles, in display order. Rendered as rel="me" links
+   * (head, footer, author bio) so sites that check rel="me", such as Mastodon,
+   * can verify the profile belongs to this site.
+   */
+  socials: readonly { label: string; href: string }[];
   hero: {
     title: string;
     /** Optional one-line standfirst under the hero title. */
@@ -53,6 +59,14 @@ export const site: SiteConfig = {
     ],
     photo: authorPhoto,
   },
+  socials: [
+    { label: 'Bluesky', href: 'https://bsky.app/profile/meaty.blog' },
+    { label: 'Threads', href: 'https://www.threads.com/@meaty.blog' },
+    { label: 'X', href: 'https://x.com/meatyblog' },
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/enrique-i-galindo/' },
+    { label: 'GitHub', href: 'https://github.com/EnriqueGalindo' },
+    { label: 'Hugging Face', href: 'https://huggingface.co/meatlo4f' },
+  ],
   hero: {
     title: 'Getting into the meat of it.',
   },

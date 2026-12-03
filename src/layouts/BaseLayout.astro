@@ -47,6 +47,11 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 // untouched. Always absolute so crawlers resolve it.
 const resolvedOgImage = ogImage ?? new URL('/og-default.png', Astro.site ?? Astro.url).href;
 const resolvedOgImageAlt = ogImageAlt ?? 'Meaty Blog — getting into the meat of it.';
+
+// X attribution for shared links: the @handle is the last path segment of the
+// X profile in site.socials.
+const xProfile = site.socials.find((s) => s.label === 'X');
+const xHandle = xProfile && `@${new URL(xProfile.href).pathname.replace(/^\/+|\/+$/g, '')}`;
 ---
 
 <!doctype html>
@@ -83,6 +88,11 @@ const resolvedOgImageAlt = ogImageAlt ?? 'Meaty Blog — getting into the meat o
 
     {/* Twitter falls back to OG title/description; a card image is always set. */}
     <meta name="twitter:card" content="summary_large_image" />
+    {xHandle && <meta name="twitter:site" content={xHandle} />}
+    {xHandle && <meta name="twitter:creator" content={xHandle} />}
+
+    {/* The author's profiles, for rel="me" verification (footer links too). */}
+    {site.socials.map(({ href }) => <link rel="me" href={href} />)}
 
     {/* Self-hosted brand webfonts (MEAT-23). Preload only the above-the-fold
         faces: Oswald 700 (hero wordmark / signage), Bitter 400 (tagline/body),
