@@ -536,6 +536,65 @@ address.
   (a read-only `GET /v2/userinfo`), the card and how many characters it would
   escape. It uploads and posts nothing.
 
+## X
+
+### Setup
+
+X's API is pay-per-use: you buy credits and each request is billed, with no
+subscription. X's old OAuth 1.0a keys are disabled for new apps and retire on
+2027-01-31, so the pipeline signs in with OAuth 2.0 (SOCIAL-26). One-time
+setup, in the [X Developer Console](https://console.x.com):
+
+1. **Developer account and billing:** sign up with the X account that will
+   post, buy a small amount of credit, and **set a spend cap** (Billing). Once
+   the cap is reached, X blocks requests until the next billing cycle, so a
+   runaway job cannot cost more than the cap.
+2. **App:** create an app and, under its user authentication settings, turn on
+   **OAuth 2.0** with:
+   - **Type of App: Native App.** That makes it a *public client*: refreshing
+     the token needs only the client ID, so CI never needs a client secret.
+     (A Web App works too, but its client secret must then go in
+     `social-x-app-secret`, and posting from CI would need it.)
+   - **App permissions: Read and write.**
+   - **Callback URI:** `http://127.0.0.1:8765/callback`. **Website URL:**
+     `https://meaty.blog/`.
+3. **Client ID:** copy the OAuth 2.0 Client ID (not the API key) into `.env`
+   as `X_CLIENT_ID`. It is public.
+
+### Getting a token
+
+```bash
+pnpm social:x-auth
+```
+
+The command opens X's sign-in page (it prints the address too). Allow access,
+and X sends the browser back to `http://127.0.0.1:8765/callback`, where the
+command is listening: X's code is valid for only 30 seconds, so it is caught
+there rather than pasted. The command then trades it for tokens and checks
+that X granted `tweet.read`, `tweet.write`, `users.read` and `offline.access`.
+It reads your username (`GET /2/users/me`, a billed read, once), stores the
+**refresh token** as the latest version of `social-x-refresh-token`, keeping
+the two newest, and prints only the username.
+
+Access tokens last two hours, so the adapter trades the refresh token for a
+fresh one each time it posts, storing the new refresh token X returns. X
+documents no fixed lifetime for a refresh token. If it is ever refused, sign
+in again with the same command. Revoking the app at
+[x.com/settings/connected_apps](https://x.com/settings/connected_apps)
+invalidates it at once.
+
+After storing a token for the first time, rerun
+`scripts/social/grant-ci-access.sh` so CI can read it.
+
+### Cost
+
+From X's [pricing page](https://docs.x.com/x-api/getting-started/pricing),
+read on 2026-12-02: a post costs **$0.015**, or **$0.200 if it contains a
+link**. Every blog post's X post carries its link, so each costs $0.20: a few
+dollars a year at the blog's pace. Reading your username at sign-in is a small
+billed read; refreshing a token is not listed as billed. Prices can change;
+check the page and the Console's usage view now and then.
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:
@@ -551,6 +610,7 @@ Platform credentials are looked up by `credentials.mjs` in this order:
 | `BLUESKY_APP_PASSWORD` | `social-bluesky-app-password` |
 | `THREADS_ACCESS_TOKEN` | `social-threads-access-token` (stored by `pnpm social:threads-auth`, see [Threads](#threads)) |
 | `LINKEDIN_ACCESS_TOKEN` | `social-linkedin-access-token` (stored by `pnpm social:linkedin-auth`, see [LinkedIn](#linkedin)) |
+| `X_REFRESH_TOKEN` | `social-x-refresh-token` (stored by `pnpm social:x-auth`, see [X](#x)) |
 
 Every secret is named `social-<platform>-<what>`, so access can be granted per
 secret and they stand apart from the project's other secrets. A secret ending in

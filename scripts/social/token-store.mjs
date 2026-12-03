@@ -111,7 +111,8 @@ export function secretManagerWriter({ project = SECRETS_PROJECT, auth } = {}) {
  * @returns {Promise<{ created: boolean }>}
  */
 export async function storeToken({ token, expiresAt, secrets, secretId }) {
-  const expiry = { [EXPIRY_ANNOTATION]: expiresAt.toISOString().replace(/\.\d{3}Z$/, 'Z') };
+  // A token with no known expiry (an X refresh token) records none.
+  const expiry = expiresAt ? { [EXPIRY_ANNOTATION]: expiresAt.toISOString().replace(/\.\d{3}Z$/, 'Z') } : {};
   const existing = await secrets.annotations(secretId);
   if (existing === null) {
     await secrets.create(secretId, expiry);
@@ -119,7 +120,7 @@ export async function storeToken({ token, expiresAt, secrets, secretId }) {
     return { created: true };
   }
   await secrets.addVersion(secretId, token);
-  await secrets.setAnnotations(secretId, { ...existing, ...expiry });
+  if (expiresAt) await secrets.setAnnotations(secretId, { ...existing, ...expiry });
   return { created: false };
 }
 
