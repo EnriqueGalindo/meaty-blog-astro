@@ -35,7 +35,20 @@ try {
 
   const token = await promptHidden('Paste the LinkedIn access token (hidden), then press Enter: ');
   if (!token) throw new LinkedInAuthError('no token entered');
-  const { expiresAt, name } = await checkToken({ token, clientId, clientSecret });
+  let checked;
+  try {
+    checked = await checkToken({ token, clientId, clientSecret });
+  } catch (e) {
+    // Say what was pasted looks like, never what it is.
+    if (e instanceof LinkedInAuthError && /Unable to parse access token/.test(e.message)) {
+      throw new LinkedInAuthError(
+        `${e.message}. What was pasted is ${token.length} characters${/\s/.test(token) ? ' and contains spaces' : ''}; ` +
+          'a LinkedIn access token is several hundred characters with no spaces. Copy it again with the Token Generator\'s "Copy token" button.'
+      );
+    }
+    throw e;
+  }
+  const { expiresAt, name } = checked;
   const secrets = secretManagerWriter();
   const { created } = await storeToken({ token, expiresAt, secrets, secretId: TOKEN_SECRET });
   // Keep the new token and the one before it; older versions are only billed.

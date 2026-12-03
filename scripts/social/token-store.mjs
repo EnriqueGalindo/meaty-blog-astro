@@ -36,11 +36,18 @@ export function promptHidden(question) {
       fn();
     };
     const onData = (chunk) => {
-      for (const c of chunk) {
-        if (c === '\r' || c === '\n') return done(() => resolve(value.trim()));
+      // A paste can arrive wrapped in bracketed-paste markers, and a token
+      // copied from a web page can carry line breaks; neither is part of it.
+      const text = chunk.replace(/\u001b\[20[01]~/g, '');
+      for (let i = 0; i < text.length; i += 1) {
+        const c = text[i];
+        if (c === '\r' || c === '\n') {
+          if (text.slice(i + 1).trim()) continue; // a line break inside a paste
+          return done(() => resolve(value.trim()));
+        }
         if (c === '\u0003' || c === '\u0004') return done(() => reject(new PromptCancelled()));
         if (c === '\u007f' || c === '\b') value = value.slice(0, -1);
-        else value += c;
+        else if (c >= ' ') value += c; // drop other control characters
       }
     };
     stdin.setRawMode(true);
