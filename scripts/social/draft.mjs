@@ -12,7 +12,7 @@ import matter from 'gray-matter';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PLATFORMS, countGraphemes } from './platforms.mjs';
+import { PLATFORMS, measureText } from './platforms.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DRAFTS_DIR = join(ROOT, 'social');
@@ -124,10 +124,10 @@ export function parseDraft(source, { slug, file = draftFile(slug) }) {
       // YAML block scalars (`text: |`) end with a newline the author never
       // typed; surrounding whitespace is not part of the post.
       const text = entry.text.trim();
-      const length = countGraphemes(text);
+      const length = measureText(name, text);
       if (length > platform.limit) {
         problems.push(
-          `\`${where}.text\` is ${length} characters, ${length - platform.limit} over ` +
+          `\`${where}.text\` is ${length} ${platform.unit ?? 'characters'}, ${length - platform.limit} over ` +
             `${platform.label}'s limit of ${platform.limit}`
         );
         continue;

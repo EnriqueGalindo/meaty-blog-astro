@@ -16,8 +16,10 @@
 #
 # What it gets:
 #   - roles/secretmanager.secretAccessor on each social-* secret except
-#     *-app-secret ones (not the
-#     project, so the Contentful secrets stay out of reach);
+#     *-app-secret ones and the scheduler's GitHub token (not the project, so
+#     the Contentful secrets stay out of reach). Exceptions for X (SOCIAL-27):
+#     social-x-app-secret is readable, and social-x-refresh-token can also be
+#     replaced, because X replaces it on every use;
 #   - roles/storage.objectUser on the content bucket, conditioned to objects
 #     under social-ledger/ (reads of everything else already come from the
 #     repository-wide objectViewer grant the build uses).
@@ -113,6 +115,25 @@ for secret in $REFRESHED_SECRETS; do
   run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
     --member "$REFRESH" --role "projects/${PROJECT}/roles/${REFRESH_ROLE}" --condition None \
     --format none
+done
+
+# X (SOCIAL-27): its refresh token is replaced every time it is used, so the
+# publish job on main must store the new one: the refresh role, on that secret
+# only. The X app is a confidential client, so refreshing also needs its client
+# secret: the one app secret CI may read, on main only.
+ROTATED_BY_MAIN="social-x-refresh-token"
+APP_SECRETS_FOR_MAIN="social-x-app-secret"
+for secret in $ROTATED_BY_MAIN; do
+  run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+    --member "$MAIN" --role "projects/${PROJECT}/roles/${REFRESH_ROLE}" --condition None \
+    --format none
+done
+for secret in $APP_SECRETS_FOR_MAIN; do
+  if gcloud secrets describe "$secret" --project "$PROJECT" --format none 2>/dev/null; then
+    run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+      --member "$MAIN" --role roles/secretmanager.secretAccessor --condition None \
+      --format none
+  fi
 done
 
 # A conditional binding needs policy version 3, which

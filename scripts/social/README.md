@@ -641,6 +641,30 @@ dollars a year at the blog's pace. Reading your username at sign-in is a small
 billed read; refreshing a token is not listed as billed. Prices can change;
 check the page and the Console's usage view now and then.
 
+### What gets posted
+
+The X adapter (SOCIAL-27) posts the draft's `x` text, a blank line, then the
+blog post's link. X builds the link card itself from the page's
+`twitter:card` and Open Graph tags, so nothing is uploaded. The ledger records
+the post's ID and `https://x.com/i/status/<id>`.
+
+- **Length:** X counts most Latin text as 1 per character, wider characters
+  and emoji as 2, and every link as 23. The draft check (`pnpm social:check`)
+  counts an X draft that way *with the link the adapter adds*, so a draft's own
+  text has 255 left; an over-long draft fails there, before any paid call.
+- **Token:** each post trades the stored refresh token for a two-hour access
+  token. X replaces the refresh token as it does so, and the new one is stored
+  in `social-x-refresh-token` *before* posting; a run that cannot store it posts
+  nothing. CI on `main` may therefore add versions to that one secret, and, as
+  the app is a confidential client, read `social-x-app-secret` (see
+  [CI access](#ci-access)). Two runs must not refresh at once: CI runs never
+  overlap, but avoid publishing to X locally while a scheduled run is going.
+- **Cost:** $0.20 per post (it has a link). `--dry-run` calls X not at all:
+  refreshing would replace the stored token, and reads are billed. It shows the
+  X length and the cost.
+- `X_CLIENT_ID` comes from `.env` locally and from a **repository variable**
+  in CI (`gh variable set X_CLIENT_ID --body <client id>`).
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:
@@ -696,6 +720,7 @@ so it gets its own, narrower grant (SOCIAL-14):
 | Any run of this repository (branches, pull requests, main) | Read objects in `meatyblog-content` (the build's content) |
 | Runs on `main` only | Read each `social-*` secret except app secrets and the scheduler's GitHub token; create, update and delete objects under `social-ledger/` |
 | Jobs in the `token-expiry` environment (deploys from `main` only) | Read each `social-*` secret's metadata, never its value (see [Token expiry](#token-expiry)) |
+| Runs on `main` only, for X (SOCIAL-27) | Also add versions to `social-x-refresh-token` (X replaces it on every use) and read `social-x-app-secret` |
 | Jobs in the `token-refresh` environment (deploys from `main` only) | Read, add versions to, update and prune `social-threads-access-token` only (see [Token refresh](#token-refresh)) |
 
 "Runs on `main`" is the federation subject

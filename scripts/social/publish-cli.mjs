@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { loadDraft, listDraftSlugs, DraftError } from './draft.mjs';
 import { createLedger, LedgerError } from './ledger.mjs';
 import { ADAPTERS } from './adapters/index.mjs';
-import { PLATFORMS, countGraphemes } from './platforms.mjs';
+import { PLATFORMS, measureText } from './platforms.mjs';
 import { publish, publishPending, oldestFirst, toJson, PENDING_CAP } from './publish.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -72,7 +72,7 @@ function printOutcomes(result, pad = '  ') {
         console.log(`${pad}${label}: skipped — no adapter for this platform yet`);
         break;
       case 'would-publish':
-        console.log(`${pad}${label}: would publish (${countGraphemes(o.text)}/${limit} characters)`);
+        console.log(`${pad}${label}: would publish (${measureText(o.platform, o.text)}/${limit} ${PLATFORMS[o.platform]?.unit ?? 'characters'})`);
         console.log(indent(o.text, `${pad}    | `));
         console.log(`${pad}    link: ${result.url}`);
         for (const [k, v] of Object.entries(o.preview ?? {})) console.log(`${pad}    ${k}: ${v}`);
