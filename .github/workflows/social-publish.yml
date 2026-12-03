@@ -68,6 +68,7 @@ jobs:
         run: pnpm social:publish --pending --json "$RUNNER_TEMP/social-publish.json" ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
+          X_CLIENT_ID: ${{ vars.X_CLIENT_ID }}
       - name: Summary
         if: always()
         run: node scripts/social/run-summary.mjs "$RUNNER_TEMP/social-publish.json" >> "$GITHUB_STEP_SUMMARY"

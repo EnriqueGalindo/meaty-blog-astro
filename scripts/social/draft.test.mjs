@@ -6,7 +6,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseDraft, loadDraft, DraftError } from './draft.mjs';
-import { PLATFORMS, countGraphemes } from './platforms.mjs';
+import { PLATFORMS, countGraphemes, measureText } from './platforms.mjs';
 
 const SLUG = 'my-post';
 const parse = (source) => parseDraft(source, { slug: SLUG });
@@ -58,9 +58,11 @@ test('approved: false loads but is not publishable', () => {
 for (const [name, { label, limit }] of Object.entries(PLATFORMS)) {
   test(`${name}: text at the limit passes, one over fails naming platform and overage`, () => {
     const draftWith = (n) => `approved: true\nplatforms:\n  ${name}:\n    text: ${'a'.repeat(n)}\n`;
-    assert.equal(parse(draftWith(limit)).platforms[name].length, limit);
+    // X's count includes the link the adapter appends (SOCIAL-27); others count the text alone.
+    const room = limit - measureText(name, '');
+    assert.equal(parse(draftWith(room)).platforms[name].length, limit);
     assertDraftError(
-      () => parse(draftWith(limit + 3)),
+      () => parse(draftWith(room + 3)),
       `social/${SLUG}.yaml`,
       `platforms.${name}.text`,
       `3 over ${label}'s limit of ${limit}`
@@ -71,8 +73,8 @@ for (const [name, { label, limit }] of Object.entries(PLATFORMS)) {
 test('length counts what a reader sees as one character', () => {
   assert.equal(countGraphemes('👨‍👩‍👧‍👦'), 1); // one family emoji, several code points
   assert.equal(countGraphemes('é'), 1); // e + combining accent
-  const draft = parse(`approved: true\nplatforms:\n  x:\n    text: "${'👍'.repeat(280)}"\n`);
-  assert.equal(draft.platforms.x.length, 280);
+  const draft = parse(`approved: true\nplatforms:\n  bluesky:\n    text: "${'👍'.repeat(300)}"\n`);
+  assert.equal(draft.platforms.bluesky.length, 300);
 });
 
 test('an unknown platform fails naming the file and the platform', () => {
@@ -107,7 +109,7 @@ test('wrong types fail: approved must be a boolean, text must be non-empty text'
 
 test('every problem is reported at once', () => {
   assertDraftError(
-    () => parse(`platforms:\n  mastodon:\n    text: hi\n  x:\n    text: ${'a'.repeat(281)}\n`),
+    () => parse(`platforms:\n  mastodon:\n    text: hi\n  x:\n    text: ${'a'.repeat(256)}\n`),
     '`approved`',
     'unknown platform `mastodon`',
     "1 over X's limit of 280"

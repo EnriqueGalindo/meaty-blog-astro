@@ -34,10 +34,12 @@
 import { createBlueskyAdapter } from './bluesky.mjs';
 import { createLinkedInAdapter } from './linkedin.mjs';
 import { createThreadsAdapter } from './threads.mjs';
+import { createXAdapter } from './x.mjs';
 
 /** @type {Record<string, Adapter>} Platform key → adapter. */
 export const ADAPTERS = {
   bluesky: createBlueskyAdapter(),
   threads: createThreadsAdapter(),
   linkedin: createLinkedInAdapter(),
+  x: createXAdapter(),
 };
