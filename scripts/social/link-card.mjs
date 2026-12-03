@@ -72,12 +72,16 @@ const PASSTHROUGH = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /**
  * Make an image fit a platform's upload limit. A common format already under the
  * limit is returned untouched; anything else is re-encoded as JPEG, shrinking
- * width and quality step by step until it fits.
+ * width and quality step by step until it fits. `accept` narrows the formats
+ * kept as they are, for a platform that takes fewer (LinkedIn: no WebP).
  *
+ * @param {{ bytes: Buffer, type: string }} image
+ * @param {number} maxBytes
+ * @param {{ accept?: Set<string> }} [opts]
  * @returns {Promise<{ bytes: Buffer, type: string, resized: boolean }>}
  */
-export async function fitImage({ bytes, type }, maxBytes) {
-  if (PASSTHROUGH.has(type) && bytes.length <= maxBytes) return { bytes, type, resized: false };
+export async function fitImage({ bytes, type }, maxBytes, { accept = PASSTHROUGH } = {}) {
+  if (accept.has(type) && bytes.length <= maxBytes) return { bytes, type, resized: false };
   for (const width of [1200, 1000, 800, 600]) {
     for (const quality of [85, 75, 60]) {
       const out = await sharp(bytes)

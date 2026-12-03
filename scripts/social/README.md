@@ -509,6 +509,33 @@ is the same two steps: generate a new token in the Token Generator, then run
 Asking for a different set of scopes than before invalidates every earlier
 token, so always tick the same three.
 
+### What gets posted
+
+The LinkedIn adapter (SOCIAL-25) posts the draft's `linkedin` text to your
+personal profile as an **article post**: the text, then a card for the blog
+post. LinkedIn builds no link preview for posts made through its API, so, as for
+Bluesky, the card's title, description and image come from the live page's Open
+Graph tags and the image is uploaded first. Four calls, as Microsoft Learn
+documents them: `GET /v2/userinfo` (whose profile), `POST /rest/images`
+(reserve an upload), a `PUT` of the image, and `POST /rest/posts`. The ledger
+records the post's URN and its `https://www.linkedin.com/feed/update/<urn>/`
+address.
+
+- LinkedIn treats `\ | { } @ [ ] ( ) < > # * _ ~` as markup in post text, so
+  each is escaped and shows exactly as written. Hashtags and mentions are
+  therefore plain text, not links.
+- The Images API takes JPG, GIF and PNG only, so the site's WebP images are
+  converted to JPEG before upload.
+- The REST calls send `Linkedin-Version` (`LINKEDIN_VERSION` in
+  `adapters/linkedin.mjs`, now `202611`). LinkedIn supports each version for a
+  year and then refuses it, so move it forward at least yearly.
+- The token goes in the `Authorization` header, never in a URL, and is never
+  printed. An expired or revoked token fails at the first call, before anything
+  is uploaded or posted; replace it with `pnpm social:linkedin-auth`.
+- `--dry-run` reads the page, converts the image, and shows the profile name
+  (a read-only `GET /v2/userinfo`), the card and how many characters it would
+  escape. It uploads and posts nothing.
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:
