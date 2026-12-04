@@ -8,6 +8,8 @@ platform, Bluesky (SOCIAL-12), and reading credentials from Secret Manager
 
 ## The draft file
 
+The text of every draft follows the **voice guide**, [`social/VOICE.md`](../../social/VOICE.md) (SOCIAL-33): how the posts sound, what they may claim, and each platform's shape and tags. `pnpm social:draft` (SOCIAL-35) sends it with every request, so edit it there.
+
 Each blog post that will be shared has one draft at **`social/<slug>.yaml`**,
 where `<slug>` is the post's frontmatter `slug`. Unlike post content, drafts are
 committed to this repo, so they are reviewed and edited in a pull request.
