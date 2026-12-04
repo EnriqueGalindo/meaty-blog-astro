@@ -26,6 +26,8 @@ export const JOBS = [
   { id: 'social-publish', workflow: 'social-publish.yml', schedule: '11,41 * * * *', what: 'Social publish, every 30 minutes' },
   { id: 'social-token-expiry', workflow: 'social-token-expiry.yml', schedule: '7 15 * * 1', what: 'Social token expiry, Mondays 15:07 UTC' },
   { id: 'social-token-refresh', workflow: 'social-token-refresh.yml', schedule: '29 15 * * 3', what: 'Social token refresh, Wednesdays 15:29 UTC' },
+  // The fourth job is past Cloud Scheduler's free tier of three: about $0.10 a month.
+  { id: 'signals-collect', workflow: 'signals-collect.yml', schedule: '17 11,23 * * *', what: 'Signals collect, 11:17 and 23:17 UTC' },
 ];
 
 export class SchedulerError extends Error {}

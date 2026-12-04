@@ -1,0 +1,63 @@
+# Sources for the signals panel's experiment ideas (SOCIAL-38).
+# Edit freely: every scheduled run reads this file. Items are collected
+# unranked; SOCIAL-40 decides what is worth showing.
+
+# How far back each run looks. Runs are twice a day, and items already seen are
+# skipped, so overlap is harmless.
+lookback_hours: 48
+
+# Hacker News (Algolia API): stories matching any query, with at least
+# min_points by the time the run sees them.
+hacker_news:
+  min_points: 10
+  queries:
+    - local LLM
+    - llama.cpp
+    - MLX
+    - quantization
+    - Apple Silicon
+    - dbt
+    - Databricks
+    - lakehouse
+    - sports analytics
+
+# Hugging Face: daily papers whose title or summary mentions a keyword, and the
+# current trending models.
+hugging_face:
+  paper_keywords:
+    - quantiz
+    - pruning
+    - compression
+    - on-device
+    - edge
+    - Apple Silicon
+    - mixture-of-experts
+    - KV cache
+  trending_models: 20
+
+# arXiv: newest papers for each query (arXiv API syntax).
+arxiv:
+  max_results: 25
+  queries:
+    - "cat:cs.LG AND (abs:quantization OR abs:\"low-bit\")"
+    - "cat:cs.CL AND (abs:quantization OR abs:pruning) AND abs:\"language model\""
+
+# GitHub: new releases of these repositories.
+github_releases:
+  - ggml-org/llama.cpp
+  - ml-explore/mlx
+  - ml-explore/mlx-lm
+  - dbt-labs/dbt-core
+  - databricks/databricks-sdk-py
+
+# RSS or Atom feeds of vendor and practitioner blogs.
+feeds:
+  - name: Databricks blog
+    url: https://www.databricks.com/feed
+  - name: dbt Labs blog
+    url: https://www.getdbt.com/blog/rss.xml
+  - name: dbt Developer blog
+    url: https://docs.getdbt.com/blog/rss.xml
+
+# Reddit (r/LocalLLaMA, r/dataengineering, r/MachineLearning) is not collected
+# yet: it refuses requests without a registered API app. See the README.

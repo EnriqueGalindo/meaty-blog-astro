@@ -43,7 +43,7 @@ test('each job dispatches its workflow on main, in UTC, matching the workflow fi
     const yml = await readFile(new URL(`../../.github/workflows/${job.workflow}`, import.meta.url), 'utf8');
     assert.match(yml, new RegExp(`cron: '${job.schedule.replace(/\*/g, '\\*')}'`));
   }
-  assert.deepEqual(JOBS.map((j) => j.id), ['social-publish', 'social-token-expiry', 'social-token-refresh']);
+  assert.deepEqual(JOBS.map((j) => j.id), ['social-publish', 'social-token-expiry', 'social-token-refresh', 'signals-collect']);
 });
 
 /** A fake Google API client recording calls; `jobs` holds existing job IDs. */
