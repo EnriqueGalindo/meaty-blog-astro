@@ -14,7 +14,9 @@
  * public URL. Where the link goes — a card, the text, a reply — is the
  * adapter's decision.
  *
- * @typedef {{ slug: string, text: string, url: string }} SocialPost
+ * `tag`: the draft's topic tag, for platforms that take one (Threads, SOCIAL-30).
+ *
+ * @typedef {{ slug: string, text: string, url: string, tag?: string }} SocialPost
  */
 
 /**

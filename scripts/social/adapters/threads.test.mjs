@@ -145,6 +145,7 @@ test('the dry-run preview shows the account and link, and posts nothing', async 
     account: '@meat.lo4f',
     'link attachment': `${POST.url} (Threads builds the preview from its Open Graph tags)`,
     links: '1 of 5 allowed',
+    'topic tag': '(none; add `tag:` to the draft to file it under a topic)',
   });
   assert.deepEqual(net.calls.map((c) => `${c.method} ${c.path}`), ['GET /v1.0/me']);
 

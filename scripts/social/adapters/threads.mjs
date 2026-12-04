@@ -97,14 +97,15 @@ export function createThreadsAdapter({
   return {
     platform: 'threads',
 
-    async publish({ text, url }) {
+    async publish({ text, url, tag }) {
       checkLinks(text, url);
       const t = await token();
       const me = await call('checking the Threads account (GET /me)', 'GET', '/me?fields=id,username', { token: t });
 
       const container = await call('creating the post (POST /threads)', 'POST', `/${me.id}/threads`, {
         token: t,
-        form: { media_type: 'TEXT', text, link_attachment: url },
+        // topic_tag files the post under a topic (SOCIAL-30); one per post.
+        form: { media_type: 'TEXT', text, link_attachment: url, ...(tag ? { topic_tag: tag } : {}) },
       });
       if (!container.id) throw new ThreadsError('creating the post gave no container id');
 
@@ -145,7 +146,7 @@ export function createThreadsAdapter({
     },
 
     // Dry run: reads the account (GET /me) and posts nothing.
-    async preview({ text, url }) {
+    async preview({ text, url, tag }) {
       const links = checkLinks(text, url);
       const fields = { token: await creds.describe('THREADS_ACCESS_TOKEN') };
       try {
@@ -156,6 +157,7 @@ export function createThreadsAdapter({
       }
       fields['link attachment'] = `${url} (Threads builds the preview from its Open Graph tags)`;
       fields.links = `${links.length} of ${MAX_LINKS} allowed`;
+      fields['topic tag'] = tag ?? '(none; add `tag:` to the draft to file it under a topic)';
       return fields;
     },
   };

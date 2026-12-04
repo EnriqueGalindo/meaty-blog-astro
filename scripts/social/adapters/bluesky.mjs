@@ -44,6 +44,34 @@ export function linkFacets(text) {
   });
 }
 
+// Hashtags, as the atproto reference client detects them (SOCIAL-30): a `#` or
+// full-width `＃` at the start or after whitespace, then a body that is not only
+// digits and punctuation. Trailing punctuation is not part of the tag.
+const TAG_IN_TEXT = /(^|\s)[#＃]((?!\ufe0f)[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20e2]*[^\d\s\p{P}\u00AD\u2060\u200A\u200B\u200C\u200D\u20e2]+[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20e2]*)?/gu;
+const MAX_TAG_GRAPHEMES = 64;
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * Tag facets for every hashtag in `text`, so hashtag feeds and search find the
+ * post. The range covers the `#`; the tag value does not include it. Offsets
+ * are UTF-8 bytes, like link facets.
+ */
+export function tagFacets(text) {
+  const enc = new TextEncoder();
+  const facets = [];
+  for (const m of text.matchAll(TAG_IN_TEXT)) {
+    let tag = m[2];
+    if (!tag) continue;
+    tag = tag.trim().replace(/\p{P}+$/gu, '');
+    if (!tag || [...graphemes.segment(tag)].length > MAX_TAG_GRAPHEMES) continue;
+    const start = m.index + m[1].length; // the `#`
+    const byteStart = enc.encode(text.slice(0, start)).length;
+    const byteEnd = byteStart + enc.encode(text.slice(start, start + 1 + tag.length)).length;
+    facets.push({ index: { byteStart, byteEnd }, features: [{ $type: 'app.bsky.richtext.facet#tag', tag }] });
+  }
+  return facets;
+}
+
 /** at://did:plc:x/app.bsky.feed.post/<rkey> -> https://bsky.app/profile/<handle>/post/<rkey> */
 export function webUrl(atUri, handle) {
   const rkey = atUri.split('/').pop();
@@ -156,7 +184,7 @@ export function createBlueskyAdapter({
           external: { uri: url, title: c.title, description: c.description, thumb: blob },
         },
       };
-      const facets = linkFacets(text);
+      const facets = [...linkFacets(text), ...tagFacets(text)].sort((a, b) => a.index.byteStart - b.index.byteStart);
       if (facets.length > 0) record.facets = facets;
 
       const created = await xrpc('com.atproto.repo.createRecord', {
@@ -185,6 +213,8 @@ export function createBlueskyAdapter({
       };
       const links = linkFacets(text).map((f) => f.features[0].uri);
       if (links.length > 0) fields['links in text'] = links.join(', ');
+      const tags = tagFacets(text).map((f) => `#${f.features[0].tag}`);
+      if (tags.length > 0) fields.hashtags = `${tags.join(', ')} (made searchable tags)`;
       return fields;
     },
   };
