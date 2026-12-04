@@ -100,8 +100,8 @@ export async function publish({ slug, dryRun = false, siteUrl, adapters, ledger,
 
   for (const platform of Object.keys(PLATFORMS)) {
     if (!Object.hasOwn(draft.platforms, platform)) continue;
-    const { text, notBefore } = draft.platforms[platform];
-    const post = { slug, text, url };
+    const { text, notBefore, tag } = draft.platforms[platform];
+    const post = { slug, text, url, ...(tag ? { tag } : {}) };
 
     if (Object.hasOwn(record.posts, platform)) {
       const { url: postedUrl, id } = record.posts[platform];

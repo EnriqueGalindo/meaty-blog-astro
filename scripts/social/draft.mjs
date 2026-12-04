@@ -19,7 +19,11 @@ export const DRAFTS_DIR = join(ROOT, 'social');
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TOP_LEVEL_FIELDS = ['approved', 'platforms'];
-const PLATFORM_FIELDS = ['text', 'not_before'];
+const PLATFORM_FIELDS = ['text', 'not_before', 'tag'];
+// Platforms that take a separate topic tag (SOCIAL-30). Others take hashtags in
+// the text, where Bluesky makes them searchable tags on publish.
+const TAGGED_PLATFORMS = ['threads'];
+const TOPIC_TAG_MAX = 50; // Threads: 1-50 characters, no `.` or `&`
 
 export class DraftError extends Error {
   /**
@@ -35,6 +39,19 @@ export class DraftError extends Error {
 }
 
 const isMapping = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Why a topic tag is not acceptable for `platform`, or null if it is. */
+function checkTopicTag(platform, value) {
+  if (!TAGGED_PLATFORMS.includes(platform)) {
+    return `is only for ${TAGGED_PLATFORMS.join(', ')}; on ${platform}, write hashtags in the text`;
+  }
+  if (typeof value !== 'string' || value.trim() === '') return 'must be non-empty text';
+  const tag = value.trim();
+  if (tag.startsWith('#')) return 'is the topic itself, without `#` (for example `Data Engineering`)';
+  if (/[.&]/.test(tag)) return 'cannot contain `.` or `&` (Threads refuses them)';
+  if ([...tag].length > TOPIC_TAG_MAX) return `is ${[...tag].length} characters; Threads allows ${TOPIC_TAG_MAX}`;
+  return null;
+}
 
 /**
  * A timestamp with a time zone (2026-12-09T09:00:00-05:00 or …Z), as a Date;
@@ -155,7 +172,17 @@ export function parseDraft(source, { slug, file = draftFile(slug) }) {
           continue;
         }
       }
-      platforms[name] = notBefore ? { text, length, notBefore } : { text, length };
+      // Optional topic tag (SOCIAL-30): Threads files the post under it.
+      let tag;
+      if (entry.tag !== undefined) {
+        const problem = checkTopicTag(name, entry.tag);
+        if (problem) {
+          problems.push(`\`${where}.tag\` ${problem}`);
+          continue;
+        }
+        tag = String(entry.tag).trim();
+      }
+      platforms[name] = { text, length, ...(notBefore ? { notBefore } : {}), ...(tag ? { tag } : {}) };
     }
   }
 

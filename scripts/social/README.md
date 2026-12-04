@@ -30,6 +30,7 @@ platforms:
 | `approved` | yes | `true` or `false`. Only an approved draft is publishable. |
 | `platforms` | yes | One entry per platform to post to. Leave a platform out to skip it; at least one is needed. |
 | `platforms.<name>.text` | yes | The post text for that platform. |
+| `platforms.threads.tag` | no | Threads only: one topic, without `#` (for example `Local LLMs`), 1–50 characters, no `.` or `&`. Threads files the post under it, which is said to raise views. Other platforms take hashtags in the text instead. |
 | `platforms.<name>.not_before` | no | Post on that platform no earlier than this ISO 8601 timestamp (with time zone), instead of its usual window. See [Posting times](#posting-times). |
 
 Platforms and their text limits (defined once, in `platforms.mjs`):
@@ -278,10 +279,10 @@ replace them. Findings worth knowing beyond the hour:
   of 1.3M posts); a substantive summary in the text matters more than timing.
 - X: link posts from non-Premium accounts get little reach; X says it no
   longer penalises links, and putting the link in a reply is untested.
-- Threads: one topic tag per post is said to raise views; link clicks are no
-  longer shown in Insights.
+- Threads: one topic tag per post is said to raise views (set it with `tag:`
+  in the draft); link clicks are no longer shown in Insights.
 - Bluesky: links are not de-promoted; topic feeds pick posts by keyword or
-  hashtag, not time.
+  hashtag, not time (hashtags in the text become tags).
 
 **Override one post** with `not_before:` on a platform in the draft, an ISO 8601
 timestamp with its time zone (quote it). It replaces the delay and the window:
@@ -433,6 +434,9 @@ store for tests.
   image over Bluesky's 1,000,000-byte limit, or in an uncommon format, is
   re-encoded as JPEG to fit.
 - Any URL written in the text is made clickable.
+- Any `#hashtag` in the text becomes a real tag (SOCIAL-30), as the Bluesky app
+  makes them, so hashtag feeds and search find the post; topic feeds pick posts
+  by keyword or hashtag, not by time. Tags made only of digits are left alone.
 - The post is tagged as English.
 
 If the page has no `og:title` or `og:image`, or the image cannot be downloaded,
@@ -508,6 +512,8 @@ page's Open Graph tags, so nothing is uploaded. Two steps, as Meta documents
 them: create a text container, wait until Threads reports it `FINISHED`, then
 publish it. The ledger records the post's permalink and media ID.
 
+- A draft's `tag:` is sent as the post's **topic tag** (SOCIAL-30): one per
+  post, which Threads uses to show it to people following that topic.
 - At most 5 links per post (Threads' limit), counting the attachment once.
   More is refused before anything is sent.
 - The token goes in the `Authorization` header, never in a URL, and is never
