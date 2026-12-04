@@ -53,7 +53,7 @@ REFRESH="${SUBJECTS}/repo:${REPO}:environment:${REFRESH_ENV}"
 REFRESH_ROLE=socialTokenRefresher
 REFRESH_PERMISSIONS=secretmanager.secrets.get,secretmanager.secrets.update,secretmanager.versions.access,secretmanager.versions.add,secretmanager.versions.list,secretmanager.versions.destroy
 # Tokens the refresh job may rotate. Each must exist before this script runs.
-REFRESHED_SECRETS="social-threads-access-token"
+REFRESHED_SECRETS="social-threads-access-token social-x-refresh-token"
 
 run() {
   printf '+ %s\n' "$*"
@@ -128,11 +128,15 @@ for secret in $ROTATED_BY_MAIN; do
     --member "$MAIN" --role "projects/${PROJECT}/roles/${REFRESH_ROLE}" --condition None \
     --format none
 done
+# The weekly refresh job (SOCIAL-28) refreshes the X token too, so it reads the
+# same app secret.
 for secret in $APP_SECRETS_FOR_MAIN; do
   if gcloud secrets describe "$secret" --project "$PROJECT" --format none 2>/dev/null; then
-    run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
-      --member "$MAIN" --role roles/secretmanager.secretAccessor --condition None \
-      --format none
+    for member in "$MAIN" "$REFRESH"; do
+      run gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+        --member "$member" --role roles/secretmanager.secretAccessor --condition None \
+        --format none
+    done
   fi
 done
 

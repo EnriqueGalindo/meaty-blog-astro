@@ -466,10 +466,12 @@ publish it. The ledger records the post's permalink and media ID.
 
 ### Token refresh
 
-A long-lived Threads token dies 60 days after it was issued or last refreshed,
-and an expired one can only be replaced, not refreshed. The **Social token
-refresh** workflow (`.github/workflows/social-token-refresh.yml`, SOCIAL-22)
-refreshes it every Wednesday:
+The **Social token refresh** workflow (`.github/workflows/social-token-refresh.yml`)
+runs every Wednesday and refreshes each token that needs it. Each platform is
+handled on its own, so one failing does not stop the other.
+
+**Threads** (SOCIAL-22). A long-lived Threads token dies 60 days after it was
+issued or last refreshed, and an expired one can only be replaced. The job:
 
 1. reads the current token and asks Threads about it (`GET /debug_token`);
 2. skips if it is less than a day old (Meta refreshes only tokens at least 24
@@ -479,20 +481,28 @@ refreshes it every Wednesday:
    `expires-at` forward, and destroys versions older than the newest two (every
    version not destroyed is billed).
 
-The publisher picks up the new version on its next run. A failed refresh opens
-one GitHub issue labelled `social-token-refresh`, which says how to get a new
-token, and the next good run closes it. Posting keeps working until the current
-token actually expires, and the weekly expiry check warns 14 days ahead.
+**X** (SOCIAL-28). The X refresh token is used only when a post goes out, and X
+documents no lifetime for an unused one, so the job trades it for a new one
+each week (`POST /2/oauth2/token`, not a billed request) and stores that,
+keeping the newest two versions. A check-only run makes no call to X, since a
+refresh replaces the token.
+
+The publisher picks up the new versions on its next run. The refresh job
+shares the publish workflow's concurrency group, so an X refresh never swaps
+the token while a publish run is using it. A failed refresh opens one GitHub
+issue per platform, labelled `social-token-refresh`, which says how to get a
+new token (`pnpm social:threads-auth --long-lived` or `pnpm social:x-auth`);
+the next good run closes it.
 
 The job runs in the `token-refresh` environment (deployable from `main` only),
-whose identity has the custom role `socialTokenRefresher` on the Threads token
-secret alone: read it, add a version, update its annotations, list and destroy
-its versions. It cannot touch the Bluesky secret or the ledger. Tokens are
-masked in the log and never printed.
+whose identity has the custom role `socialTokenRefresher` on the Threads and X
+token secrets alone (read, add a version, update annotations, list and destroy
+versions) and can read the X app secret. It cannot touch the Bluesky or
+LinkedIn secrets or the ledger. Tokens are masked in the log and never printed.
 
 ```bash
-pnpm social:threads-refresh --check   # what would happen, changes nothing
-pnpm social:threads-refresh           # refresh now, with your own credentials
+pnpm social:token-refresh --check   # what would happen, changes nothing
+pnpm social:token-refresh           # refresh now, with your own credentials
 gh workflow run social-token-refresh.yml --ref main   # or in CI
 ```
 
@@ -721,7 +731,7 @@ so it gets its own, narrower grant (SOCIAL-14):
 | Runs on `main` only | Read each `social-*` secret except app secrets and the scheduler's GitHub token; create, update and delete objects under `social-ledger/` |
 | Jobs in the `token-expiry` environment (deploys from `main` only) | Read each `social-*` secret's metadata, never its value (see [Token expiry](#token-expiry)) |
 | Runs on `main` only, for X (SOCIAL-27) | Also add versions to `social-x-refresh-token` (X replaces it on every use) and read `social-x-app-secret` |
-| Jobs in the `token-refresh` environment (deploys from `main` only) | Read, add versions to, update and prune `social-threads-access-token` only (see [Token refresh](#token-refresh)) |
+| Jobs in the `token-refresh` environment (deploys from `main` only) | Read, add versions to, update and prune `social-threads-access-token` and `social-x-refresh-token` only, and read `social-x-app-secret` (see [Token refresh](#token-refresh)) |
 
 "Runs on `main`" is the federation subject
 `repo:EnriqueGalindo/meaty-blog-astro:ref:refs/heads/main`. Pull requests and

@@ -1,11 +1,13 @@
 name: Social token refresh
 
-# Weekly refresh of the Threads token (SOCIAL-22). A long-lived Threads token
-# dies 60 days after it was issued or last refreshed; refreshing it weekly keeps
-# it alive indefinitely. The new token becomes the latest version of
-# social-threads-access-token, its expires-at annotation moves forward, and old
-# versions beyond the newest two are destroyed. A failure opens a GitHub issue,
-# closed by the next good run. See scripts/social/README.md, "Token refresh".
+# Weekly refresh of the platform tokens that need it. Threads (SOCIAL-22): a
+# long-lived token dies 60 days after it was issued or last refreshed;
+# refreshing it weekly keeps it alive, and its expires-at moves forward. X
+# (SOCIAL-28): the refresh token is used only when posting, so it is traded for
+# a new one weekly to keep it from lapsing between posts. Each new token becomes
+# the latest version of its secret; versions beyond the newest two are
+# destroyed. A failure opens one GitHub issue per platform, closed by the next
+# good run. See scripts/social/README.md, "Token refresh".
 # Run by hand from the Actions tab or with
 #   gh workflow run social-token-refresh.yml --ref main
 
@@ -22,14 +24,21 @@ on:
 permissions:
   contents: read
 
+# The same group as Social publish (groups are repository-wide): an X refresh
+# replaces the token a publish run may be using, so the two never run together.
+concurrency:
+  group: social-publish
+  cancel-in-progress: false
+
 jobs:
   refresh:
-    name: Refresh the Threads token
+    name: Refresh the platform tokens
     runs-on: ubuntu-latest
     # The environment gives this job its own federation subject,
     # repo:EnriqueGalindo/meaty-blog-astro:environment:token-refresh, granted the
-    # custom role socialTokenRefresher on the Threads token secret only
-    # (scripts/social/grant-ci-access.sh). The environment only deploys from main.
+    # custom role socialTokenRefresher on the Threads and X token secrets only,
+    # and read access to the X app secret (scripts/social/grant-ci-access.sh).
+    # The environment only deploys from main.
     environment: token-refresh
     permissions:
       contents: read
@@ -50,6 +59,7 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Refresh
-        run: node scripts/social/threads-refresh-cli.mjs ${{ inputs.check_only && '--check' || '' }}
+        run: node scripts/social/token-refresh-cli.mjs ${{ inputs.check_only && '--check' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          X_CLIENT_ID: ${{ vars.X_CLIENT_ID }}
