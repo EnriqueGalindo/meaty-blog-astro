@@ -802,6 +802,31 @@ pnpm signals:collect --dry-run   # collect and count; store nothing
 gh workflow run signals-collect.yml --ref main
 ```
 
+### Ranking signals
+
+Right after collecting, the same workflow scores the new items with Claude
+(SOCIAL-40). Each gets a **score** (0–100), a **kind** (`experiment`: could
+spark an experiment or post of your own; `reply`: a discussion where you could
+add something; or `neither`) and a one-line **reason**, judged against the
+"Who is talking" section of the voice guide, so editing that section changes
+what counts as relevant. Scores are written into the day files; the panel will
+show the best ones (SOCIAL-41).
+
+- Items are scored once, in batches of 40, by Claude Opus 5.5 at low effort,
+  with structured output. A first run scored 54 items for about **$0.09**, so
+  at two runs a day expect a few dollars a month.
+- Each run stops at a **$0.50 cap** (`RUN_CAP` in `scripts/signals/rank.mjs`);
+  what it did not reach, or what failed, stays unscored and the next run picks
+  it up. Scores are saved after every batch.
+- CI uses its own key, `SIGNALS_ANTHROPIC_API_KEY` from Secret Manager secret
+  `social-anthropic-signals-key`, which runs on `main` may read; the drafting
+  key stays local. Give the signals key its own monthly spend limit in the
+  Anthropic Console. Locally, ranking falls back to the drafting key.
+
+```bash
+pnpm signals:rank --dry-run   # score and print the top items; write nothing (calls Claude)
+```
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:

@@ -30,12 +30,15 @@ export const CREDENTIALS = {
   X_REFRESH_TOKEN: 'social-x-refresh-token',
 };
 
-// Credentials only local commands use (SOCIAL-34). Looked up like CREDENTIALS
-// (environment first, then Secret Manager) but kept out of it, because CI's
-// access check reads every CREDENTIALS secret and CI is never granted these.
+// Credentials outside CREDENTIALS (which CI's access check reads in full).
+// Looked up the same way: environment first, then Secret Manager.
 export const LOCAL_CREDENTIALS = {
-  // For `pnpm social:draft` (SOCIAL-35). Anthropic keys do not expire.
+  // For `pnpm social:draft` (SOCIAL-35): local only, never granted to CI
+  // (NOT_FOR_CI in grant-ci-access.sh). Anthropic keys do not expire.
   ANTHROPIC_API_KEY: 'social-anthropic-api-key',
+  // For ranking signals in CI (SOCIAL-40): a separate key, so the drafting key
+  // stays local and this one can carry its own spend limit. Runs on main read it.
+  SIGNALS_ANTHROPIC_API_KEY: 'social-anthropic-signals-key',
 };
 
 // The GitHub token Cloud Scheduler uses to start the workflows (SOCIAL-29).

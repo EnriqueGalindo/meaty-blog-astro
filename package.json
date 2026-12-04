@@ -23,6 +23,7 @@
     "social:scheduler-setup": "node scripts/social/scheduler-cli.mjs",
     "social:token-refresh": "node --env-file-if-exists=.env scripts/social/token-refresh-cli.mjs",
     "signals:collect": "node scripts/signals/collect-cli.mjs",
+    "signals:rank": "node --env-file-if-exists=.env scripts/signals/rank-cli.mjs",
     "panel:deploy": "bash scripts/panel/deploy.sh",
     "social:draft": "node --env-file-if-exists=.env scripts/social/draft-cli.mjs",
     "social:check-anthropic": "node --env-file-if-exists=.env scripts/social/anthropic-check-cli.mjs",

@@ -14,18 +14,22 @@ export const ANTHROPIC_SECRET = LOCAL_CREDENTIALS.ANTHROPIC_API_KEY;
 export class AnthropicSetupError extends Error {}
 
 /**
- * A Claude API client with the key from the environment or Secret Manager.
+ * A Claude API client with the first key found among `names` (each from the
+ * environment, then Secret Manager).
  * @returns {Promise<{ client: Anthropic, source: string }>}
  */
-export async function anthropicClient({ credentials = createCredentials(), makeClient = (apiKey) => new Anthropic({ apiKey }) } = {}) {
-  const found = await credentials.find('ANTHROPIC_API_KEY');
-  if (found.source === 'missing') {
-    throw new AnthropicSetupError(
-      `no Anthropic API key: set ANTHROPIC_API_KEY in .env, or store it in Secret Manager secret ${found.secretId} ` +
-        '(see scripts/social/README.md, "Credentials")'
-    );
+export async function anthropicClient({
+  credentials = createCredentials(),
+  makeClient = (apiKey) => new Anthropic({ apiKey }),
+  names = ['ANTHROPIC_API_KEY'],
+} = {}) {
+  const tried = [];
+  for (const name of names) {
+    const found = await credentials.find(name);
+    if (found.source !== 'missing') return { client: makeClient(found.value), source: `${found.source}, ${name}` };
+    tried.push(`${name} (or Secret Manager secret ${found.secretId})`);
   }
-  return { client: makeClient(found.value), source: found.source };
+  throw new AnthropicSetupError(`no Anthropic API key: set ${tried.join(', or ')} (see scripts/social/README.md, "Credentials")`);
 }
 
 /**
