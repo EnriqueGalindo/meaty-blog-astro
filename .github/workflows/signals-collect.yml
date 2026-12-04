@@ -1,7 +1,8 @@
 name: Signals collect
 
 # Collects topic signals for the private panel (SOCIAL-38) from the sources in
-# signals/sources.yaml into gs://meatyblog-content/signals/, twice a day.
+# signals/sources.yaml into gs://meatyblog-content/signals/, twice a day, then
+# scores the new ones with Claude (SOCIAL-40).
 # Cloud Scheduler starts it (SOCIAL-29); the cron below is GitHub's own, kept in
 # step with the scheduler job. See scripts/social/README.md, "Signals panel".
 # Run by hand: gh workflow run signals-collect.yml --ref main
@@ -45,3 +46,7 @@ jobs:
         run: pnpm signals:collect
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # higher rate limit for release lookups
+      # Scores what was just collected. A failure here leaves the items stored
+      # and unscored; the next run scores them.
+      - name: Rank
+        run: pnpm signals:rank
