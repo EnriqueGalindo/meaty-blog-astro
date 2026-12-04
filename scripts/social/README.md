@@ -779,6 +779,34 @@ A trailing newline (from `echo`) is ignored. To add a credential for a new
 platform, add its line to `CREDENTIALS` in `credentials.mjs` and to the table
 above, then rerun `grant-ci-access.sh` so CI can read it.
 
+### The Anthropic API key (local only)
+
+`pnpm social:draft` (SOCIAL-35) writes drafts with the Claude API, which needs
+an Anthropic API key (SOCIAL-34). Only local commands use it, so it is looked
+up like the credentials above (`ANTHROPIC_API_KEY` in the environment or
+`.env`, then Secret Manager secret `social-anthropic-api-key`) but is not in
+`CREDENTIALS`: CI never reads it, and `grant-ci-access.sh` never grants it.
+
+1. In the [Anthropic Console](https://console.anthropic.com), create an API key
+   and set a **monthly spend limit** (Settings → Limits). Drafting a post costs
+   a few cents.
+2. Store it in Secret Manager. Paste it at the prompt, then press Ctrl-D twice:
+
+   ```bash
+   gcloud secrets create social-anthropic-api-key \
+     --project meatyblog --replication-policy automatic --data-file -
+   ```
+
+3. Check it, which retrieves the drafting model's details and bills nothing:
+
+   ```bash
+   pnpm social:check-anthropic
+   ```
+
+**Rotate it** by creating a new key in the Console, adding it as a new version
+(`gcloud secrets versions add social-anthropic-api-key --project meatyblog --data-file -`),
+then deleting the old key in the Console. Anthropic keys do not expire.
+
 ## CI access
 
 GitHub Actions reaches Google Cloud keylessly, through the Workload Identity
