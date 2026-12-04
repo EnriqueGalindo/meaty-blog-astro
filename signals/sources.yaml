@@ -61,3 +61,30 @@ feeds:
 
 # Reddit (r/LocalLLaMA, r/dataengineering, r/MachineLearning) is not collected
 # yet: it refuses requests without a registered API app. See the README.
+
+# Conversations on the platforms Enrique posts to (SOCIAL-39): the panel's
+# reply opportunities. Replies and mentions of him always come first.
+conversations:
+  # Searched on Bluesky (free) and, combined into one query, on X (billed).
+  keywords:
+    - local LLM
+    - llama.cpp
+    - MLX
+    - "16GB Mac"
+    - quantization
+    - lakehouse
+    - Databricks
+    - dbt
+    - sports analytics
+  bluesky:
+    per_keyword: 8
+  threads:
+    # Replies on his own posts from the last two weeks.
+    own_posts_days: 14
+  x:
+    # X bills every post read: $0.001 for a mention, $0.005 for a search
+    # result. The cap holds a day to at most this many reads (40 is at most
+    # $0.20 a day).
+    max_reads_per_day: 40
+    mentions_per_run: 20
+    search_per_run: 10
