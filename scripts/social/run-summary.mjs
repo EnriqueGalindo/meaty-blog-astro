@@ -8,6 +8,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PLATFORMS } from './platforms.mjs';
+import { describeTime } from './schedule.mjs';
 
 const label = (p) => PLATFORMS[p]?.label ?? p;
 // Keep table cells on one line and free of table syntax.
@@ -33,6 +34,8 @@ export function renderSummary(run) {
   const waiting = [];
   const upToDate = [];
   const wouldPublish = [];
+  const scheduled = [];
+  const when = (iso) => (iso ? describeTime(new Date(iso)) : '');
 
   for (const p of run.posts) {
     if (p.state === 'up-to-date') upToDate.push(p.slug);
@@ -43,7 +46,8 @@ export function renderSummary(run) {
       for (const b of p.blockers ?? []) failed.push(`| \`${p.slug}\` | | not published: ${cell(b)} |`);
       for (const o of p.outcomes ?? []) {
         if (o.status === 'published') published.push(`| [\`${p.slug}\`](${p.url}) | ${label(o.platform)} | ${o.url ?? o.id ?? ''} |`);
-        else if (o.status === 'would-publish') wouldPublish.push(`| [\`${p.slug}\`](${p.url}) | ${label(o.platform)} |`);
+        else if (o.status === 'would-publish') wouldPublish.push(`| [\`${p.slug}\`](${p.url}) | ${label(o.platform)} | ${when(o.at)} |`);
+        else if (o.status === 'scheduled') scheduled.push(`| [\`${p.slug}\`](${p.url}) | ${label(o.platform)} | ${when(o.at)} |`);
         else if (o.status === 'failed') failed.push(`| \`${p.slug}\` | ${label(o.platform)} | ${cell(o.error)} |`);
         else if (o.status === 'unrecorded') {
           failed.push(
@@ -58,6 +62,7 @@ export function renderSummary(run) {
   const counts = [
     [published.length, 'published'],
     [wouldPublish.length, 'would publish'],
+    [scheduled.length, 'scheduled'],
     [failed.length, 'failed'],
     [waiting.length, 'waiting'],
     [upToDate.length, 'up to date'],
@@ -76,7 +81,10 @@ export function renderSummary(run) {
     out.push('### Published', '', '| Post | Platform | Link |', '| :-- | :-- | :-- |', ...published, '');
   }
   if (wouldPublish.length > 0) {
-    out.push('### Would publish', '', '| Post | Platform |', '| :-- | :-- |', ...wouldPublish, '');
+    out.push('### Would publish', '', '| Post | Platform | When |', '| :-- | :-- | :-- |', ...wouldPublish, '');
+  }
+  if (scheduled.length > 0) {
+    out.push('### Scheduled', '', 'Each platform posts in its own window (SOCIAL-19).', '', '| Post | Platform | When |', '| :-- | :-- | :-- |', ...scheduled, '');
   }
   if (waiting.length > 0) out.push('### Waiting', '', ...waiting, '');
   if (upToDate.length > 0) {

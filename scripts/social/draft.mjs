@@ -19,7 +19,7 @@ export const DRAFTS_DIR = join(ROOT, 'social');
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TOP_LEVEL_FIELDS = ['approved', 'platforms'];
-const PLATFORM_FIELDS = ['text'];
+const PLATFORM_FIELDS = ['text', 'not_before'];
 
 export class DraftError extends Error {
   /**
@@ -35,6 +35,18 @@ export class DraftError extends Error {
 }
 
 const isMapping = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * A timestamp with a time zone (2026-12-09T09:00:00-05:00 or …Z), as a Date;
+ * null otherwise. YAML may already have turned an unquoted one into a Date.
+ */
+function parseTimestamp(v) {
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v;
+  const s = String(v).trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(s)) return null;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
 /** Path of the draft for `slug`, relative to the repo root (for messages). */
 export const draftFile = (slug) => `social/${slug}.yaml`;
@@ -132,7 +144,18 @@ export function parseDraft(source, { slug, file = draftFile(slug) }) {
         );
         continue;
       }
-      platforms[name] = { text, length };
+      // Optional override of the platform's posting time (SOCIAL-19).
+      let notBefore;
+      if (entry.not_before !== undefined) {
+        notBefore = parseTimestamp(entry.not_before);
+        if (!notBefore) {
+          problems.push(
+            `\`${where}.not_before\` must be an ISO 8601 timestamp with a time zone, such as 2026-12-09T09:00:00-05:00`
+          );
+          continue;
+        }
+      }
+      platforms[name] = notBefore ? { text, length, notBefore } : { text, length };
     }
   }
 

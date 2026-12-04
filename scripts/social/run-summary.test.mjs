@@ -63,7 +63,7 @@ test('a dry run is labelled and lists what would go out', () => {
     posts: [{ slug: 'post-a', state: 'would-publish', url: POST, outcomes: [{ platform: 'bluesky', status: 'would-publish' }] }],
   });
   assert.match(md, /^## Social publishing \(dry run: nothing published or recorded\)/);
-  assert.match(md, /### Would publish\n\n\| Post \| Platform \|\n\| :-- \| :-- \|\n\| \[`post-a`\]\(.*\) \| Bluesky \|/);
+  assert.match(md, /### Would publish\n\n\| Post \| Platform \| When \|\n\| :-- \| :-- \| :-- \|\n\| \[`post-a`\]\(.*\) \| Bluesky \|/);
 });
 
 test('a missing result says the run ended early', () => {

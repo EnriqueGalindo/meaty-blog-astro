@@ -132,7 +132,12 @@ export function createLedger({ store = gcsStore(), now = () => new Date(), maxAt
     } catch {
       throw new LedgerError(`the ledger at ${where} is not valid JSON; fix or remove it by hand`);
     }
-    if (!isMapping(record) || record.slug !== slug || !isMapping(record.posts)) {
+    if (
+      !isMapping(record) ||
+      record.slug !== slug ||
+      !isMapping(record.posts) ||
+      (record.liveSince !== undefined && Number.isNaN(Date.parse(record.liveSince)))
+    ) {
       throw new LedgerError(`the ledger at ${where} does not have the expected shape; fix or remove it by hand`);
     }
     return { record, generation: found.generation };
@@ -154,6 +159,33 @@ export function createLedger({ store = gcsStore(), now = () => new Date(), maxAt
       checkPlatform(platform);
       const { record } = await read(slug);
       return Object.hasOwn(record.posts, platform) ? record.posts[platform] : null;
+    },
+
+    /**
+     * When the post first went live (SOCIAL-19): recorded once, by the first run
+     * that finds it live, and never moved. Returns the recorded moment, which is
+     * `at` unless an earlier run got there first. Records made before this
+     * existed have no `liveSince`; they gain one the next time a run needs it.
+     * @returns {Promise<Date>}
+     */
+    async markLive(slug, at) {
+      checkSlug(slug);
+      const where = store.describe(nameOf(slug));
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        const { record, generation } = await read(slug);
+        if (record.liveSince) return new Date(record.liveSince);
+        const next = { ...record, slug, liveSince: at.toISOString() };
+        try {
+          await store.write(nameOf(slug), `${JSON.stringify(next, null, 2)}\n`, generation);
+          return at;
+        } catch (e) {
+          if (!(e instanceof LedgerConflict)) {
+            throw new LedgerError(`could not write the ledger at ${where}: ${e.message}`, { cause: e });
+          }
+          await sleep(Math.random() * 50 * attempt);
+        }
+      }
+      throw new LedgerError(`could not write the ledger at ${where}: it kept changing (${maxAttempts} attempts)`);
     },
 
     /**
@@ -182,7 +214,7 @@ export function createLedger({ store = gcsStore(), now = () => new Date(), maxAt
         const entry = { publishedAt: now().toISOString() };
         if (given(url)) entry.url = url;
         if (given(id)) entry.id = id;
-        const next = { slug, posts: { ...record.posts, [platform]: entry } };
+        const next = { ...record, slug, posts: { ...record.posts, [platform]: entry } };
         try {
           await store.write(nameOf(slug), `${JSON.stringify(next, null, 2)}\n`, generation);
           return entry;
