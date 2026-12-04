@@ -27,8 +27,8 @@ const DAY = {
   'signals/items/2026-12-04.json': [
     item(1, { kind: 'experiment', score: 80, reason: 'Qwen4 on a Mac.' }),
     item(2, { kind: 'experiment', score: 40 }),
-    item(3, { kind: 'reply', score: 60 }),
-    item(4, { kind: 'reply', score: 20, own: true }),
+    item(3, { kind: 'reply', score: 60, type: 'conversation', source: 'X' }),
+    item(4, { kind: 'reply', score: 20, own: true, type: 'conversation', source: 'Bluesky' }),
     item(5, { kind: 'neither', score: 90 }),
     item(6, {}), // not scored yet
   ],
@@ -122,4 +122,17 @@ test('the page shows the lists with links and buttons, escaped, and posting an a
   const home = await handle({ method: 'GET', url: '/', headers: { 'x-goog-iap-jwt-assertion': 't' } }, opts);
   assert.doesNotMatch(home.body, /Item 1</);
   assert.match(home.body, /Item 7/);
+});
+
+test('only X, Threads and Bluesky conversations are reply opportunities; a "reply" article shows as an idea', async () => {
+  const store = memStore({
+    'signals/items/2026-12-04.json': [
+      item(11, { kind: 'reply', score: 60, source: 'Databricks blog', title: 'Composable metrics' }),
+      item(12, { kind: 'reply', score: 70, type: 'conversation', source: 'Threads' }),
+      item(13, { kind: 'reply', score: 70, type: 'conversation', source: 'Mastodon' }),
+    ],
+  });
+  const data = await loadPanel({ store, now: NOW });
+  assert.deepEqual(data.replies.map((i) => i.id), [id(12)]);
+  assert.deepEqual(data.ideas.map((i) => i.title).sort(), ['Composable metrics', 'Item 13']);
 });

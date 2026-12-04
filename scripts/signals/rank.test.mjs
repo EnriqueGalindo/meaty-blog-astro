@@ -1,7 +1,7 @@
 // Tests for ranking signals (SOCIAL-40). Claude is faked; nothing is billed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pillars, rankBatch, rankStore, rankSystem, rankUser, RANK_SCHEMA, RANK_MODEL } from './rank.mjs';
+import { isConversation, pillars, rankBatch, rankStore, rankSystem, rankUser, RANK_SCHEMA, RANK_MODEL } from './rank.mjs';
 import { memorySignalsStore } from './store.mjs';
 
 const NOW = new Date('2026-12-04T11:20:00Z');
@@ -83,4 +83,23 @@ test('the cost cap stops a run; what it did not reach, or the model skipped, sta
   assert.match(logs[0], /cost cap of \$0\.05 reached; 2 item\(s\) left/);
   const items = await store.read('items/2026-12-04.json');
   assert.deepEqual(items.map((i) => i.score), [50, undefined, undefined, undefined]);
+});
+
+test('reply means a conversation on X, Threads or Bluesky: the prompt says so and the ranker enforces it', async () => {
+  assert.match(rankSystem('A'), /"reply" only for items marked `conversation: yes` \(posts and mentions on X, Threads or Bluesky\)/);
+  assert.match(rankSystem('A'), /an article he could answer with a post of his own/);
+  const convo = item(1, { type: 'conversation', source: 'Bluesky', own: true });
+  assert.match(rankUser([convo]), /source: Bluesky\nconversation: yes \(a reply to his own post\)/);
+  assert.doesNotMatch(rankUser([item(2, { source: 'Databricks blog' })]), /conversation:/);
+  assert.equal(isConversation({ type: 'conversation', source: 'X' }), true);
+  assert.equal(isConversation({ type: 'conversation', source: 'Mastodon' }), false);
+  assert.equal(isConversation({ source: 'Bluesky' }), false);
+
+  // The fake model answers "reply" for odd indexes: a blog post becomes an idea, a Threads post stays a reply.
+  const store = memorySignalsStore({
+    'items/2026-12-04.json': [item(3, { source: 'arXiv' }), item(4, { source: 'Databricks blog' }), item(5, { source: 'Threads', type: 'conversation' }), item(6, { source: 'Threads', type: 'conversation' })],
+  });
+  await rankStore({ store, client: fakeClient(), system: 'S', now: NOW });
+  const kinds = (await store.read('items/2026-12-04.json')).map((i) => i.kind);
+  assert.deepEqual(kinds, ['experiment', 'experiment', 'experiment', 'reply']);
 });
