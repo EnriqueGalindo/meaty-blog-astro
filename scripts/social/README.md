@@ -58,6 +58,36 @@ far over it is, and every problem in a file is reported at once.
 > The repo is public. A draft is visible in its pull request before anything is
 > posted, and must never contain a token or password.
 
+### Writing drafts with Claude
+
+`pnpm social:draft <slug>` (SOCIAL-35) writes a post's four drafts for you:
+
+```bash
+pnpm sync:content                       # the post must be synced locally
+pnpm social:draft my-new-post           # writes social/my-new-post.yaml
+```
+
+It sends the post (without code blocks, images and inline SVG) and the voice
+guide to Claude Opus 5.5 and asks for one text per platform plus a Threads
+`tag:`. Before writing, it checks the result as the draft check does (each
+platform's limit, counted the platform's way) and that every number in a draft
+appears in the post; problems go back to Claude to fix, up to three attempts.
+A limit problem that survives stops the command; a number it cannot find in
+the post is written as a `# CHECK:` comment at the top of the file for you to
+verify. The file always has `approved: false`.
+
+Then review as for a hand-written draft: edit the file, set `approved: true`,
+and merge the pull request. The command prints each draft with its length and
+what the call cost (about $0.10 for a long post).
+
+- It refuses to replace an existing draft. `--force` replaces it;
+  `--only <platform>` redraws one platform and keeps the others (the file
+  then needs approving again).
+- `--out <file>` writes somewhere else, for a trial run.
+- If Claude declines on policy grounds, Anthropic's server-side fallback
+  re-runs the request on another model in the same call.
+- It needs the Anthropic key ([below](#the-anthropic-api-key-local-only)).
+
 ## Commands
 
 ```bash
