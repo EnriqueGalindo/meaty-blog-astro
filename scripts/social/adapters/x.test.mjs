@@ -109,7 +109,7 @@ test('if the new refresh token cannot be stored, nothing is posted', async () =>
   const net = fakeX();
   const log = [];
   await assert.rejects(adapterOn(net, { secrets: fakeSecrets(log, { failStore: true }), log }).publish(POST), (e) => {
-    assert.match(e.message, /could not store X's new refresh token, so nothing was posted \(HTTP 403: Permission denied\).*pnpm social:x-auth/);
+    assert.match(e.message, /could not store X's new refresh token, so nothing was posted or read \(HTTP 403: Permission denied\).*pnpm social:x-auth/);
     assert.doesNotMatch(e.message, new RegExp(`${OLD}|${NEW}|${ACCESS}`));
     return true;
   });
@@ -147,4 +147,13 @@ test('the dry-run preview calls X not at all, and shows length and cost', async 
   assert.match(fields['refresh token'], /Secret Manager/);
   assert.equal(fields['X length'], `${POST.text.length + 25} of 280, the link counted as 23`);
   assert.equal(fields.cost, '$0.20 (a post with a link)');
+});
+
+test('two posts in one run refresh the token once and reuse the access token', async () => {
+  const net = fakeX();
+  const adapter = adapterOn(net);
+  await adapter.publish(POST);
+  await adapter.publish({ ...POST, slug: 'other', url: 'https://meaty.blog/posts/other/' });
+  assert.equal(net.step('/2/oauth2/token').length, 1);
+  assert.equal(net.step('/2/tweets').length, 2);
 });

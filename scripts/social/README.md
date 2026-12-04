@@ -802,6 +802,28 @@ pnpm signals:collect --dry-run   # collect and count; store nothing
 gh workflow run signals-collect.yml --ref main
 ```
 
+### Collecting conversations
+
+The same run also gathers **conversations on the platforms you post to**
+(SOCIAL-39), the panel's reply opportunities. They are marked
+`type: "conversation"`; replies and mentions of you are marked `own` and come
+first. Nothing is ever posted, liked or replied to.
+
+| Platform | What | Cost |
+| :-- | :-- | :-- |
+| Bluesky | Replies, mentions and quotes of you (notifications, with the app password); recent posts matching the `conversations.keywords` | Free |
+| Threads | Replies on your own posts from the last two weeks | Free |
+| X | Your mentions ($0.001 each, an "owned read"), and one search combining the keywords ($0.005 per post returned) | Capped by `x.max_reads_per_day` (40: at most $0.20 a day) |
+
+Threads keyword search and mentions are left out: without Meta's App Review
+they only cover your own posts and other testers of the app. X reads leave
+out authors' usernames on purpose, since X bills each user object at $0.010;
+the posts link to `x.com/i/status/<id>`. The day's X reads are counted in
+`signals/x-usage.json`, and your X user id is looked up once and kept in
+`signals/x-user.json`. Collecting X refreshes the X token, so the workflow
+shares Social publish's lock and never refreshes at the same time.
+`--dry-run` leaves X out.
+
 ### Ranking signals
 
 Right after collecting, the same workflow scores the new items with Claude

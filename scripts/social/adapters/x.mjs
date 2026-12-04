@@ -20,8 +20,9 @@
 // in CI). A confidential app's client secret is read from Secret Manager secret
 // social-x-app-secret. Tokens and the secret are never printed.
 import { createCredentials, secretManagerReader } from '../credentials.mjs';
-import { pruneVersions, secretManagerWriter, storeToken } from '../token-store.mjs';
-import { APP_SECRET_SECRET, TOKEN_SECRET, X_API, refreshTokens } from '../x-token.mjs';
+import { secretManagerWriter } from '../token-store.mjs';
+import { XSessionError, xSession } from '../x-session.mjs';
+import { X_API } from '../x-token.mjs';
 import { X_LIMIT, xPostText, xWeightedLength } from '../x-text.mjs';
 
 /** What X bills for a post that contains a link, in US dollars. */
@@ -53,42 +54,17 @@ export function createXAdapter({
     return { post, length };
   }
 
-  async function client() {
-    const clientId = env.X_CLIENT_ID;
-    if (!clientId) {
-      throw new XError('X_CLIENT_ID is not set (.env locally, a repository variable in CI). See scripts/social/README.md, "X"');
-    }
-    const clientSecret = (await readSecret(APP_SECRET_SECRET))?.replace(/\r?\n$/, '') || undefined;
-    return { clientId, clientSecret };
-  }
-
-  /** Trade the stored refresh token for an access token, storing its successor first. */
-  async function accessToken() {
-    const found = await creds.find('X_REFRESH_TOKEN');
-    if (found.source === 'missing') {
-      throw new XError(`X credentials missing: sign in with \`pnpm social:x-auth\`, which stores Secret Manager secret ${found.secretId}`);
-    }
-    const { clientId, clientSecret } = await client();
-    let tokens;
+  // One sign-in for the adapter's lifetime: X replaces the refresh token on
+  // every use, so two posts in one run must not refresh twice.
+  const session = xSession({ env, credentials: creds, readSecret, secrets, fetchImpl });
+  const accessToken = async () => {
     try {
-      tokens = await refreshTokens({ refreshToken: found.value, clientId, clientSecret, fetchImpl });
+      return await session.accessToken();
     } catch (e) {
-      throw new XError(`${e.message}. If X refuses the stored token, sign in again: pnpm social:x-auth`);
+      if (e instanceof XSessionError) throw new XError(e.message);
+      throw e;
     }
-    if (tokens.refreshToken && tokens.refreshToken !== found.value) {
-      try {
-        await storeToken({ token: tokens.refreshToken, expiresAt: null, secrets, secretId: TOKEN_SECRET });
-      } catch (e) {
-        throw new XError(
-          `could not store X's new refresh token, so nothing was posted (${e.message}). ` +
-            'The stored token may no longer work; if the next run fails, sign in again: pnpm social:x-auth'
-        );
-      }
-      // Older versions only cost money; failing to prune must not stop the post.
-      await pruneVersions({ secrets, secretId: TOKEN_SECRET, keep: 2 }).catch(() => {});
-    }
-    return tokens.accessToken;
-  }
+  };
 
   return {
     platform: 'x',
