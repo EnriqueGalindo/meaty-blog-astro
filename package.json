@@ -22,6 +22,7 @@
     "social:x-auth": "node --env-file-if-exists=.env scripts/social/x-auth-cli.mjs",
     "social:scheduler-setup": "node scripts/social/scheduler-cli.mjs",
     "social:token-refresh": "node --env-file-if-exists=.env scripts/social/token-refresh-cli.mjs",
+    "signals:collect": "node scripts/signals/collect-cli.mjs",
     "panel:deploy": "bash scripts/panel/deploy.sh",
     "social:draft": "node --env-file-if-exists=.env scripts/social/draft-cli.mjs",
     "social:check-anthropic": "node --env-file-if-exists=.env scripts/social/anthropic-check-cli.mjs",

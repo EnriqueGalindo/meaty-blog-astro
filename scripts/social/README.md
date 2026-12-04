@@ -340,6 +340,7 @@ run the workflow on `main`, as the "Run workflow" button does (SOCIAL-29):
 | `social-publish` | Social publish | :11 and :41 every hour |
 | `social-token-expiry` | Social token expiry | Mondays 15:07 |
 | `social-token-refresh` | Social token refresh | Wednesdays 15:29 |
+| `signals-collect` | Signals collect | 11:17 and 23:17 every day |
 
 If GitHub's own schedule starts working too, a run may start twice; the
 publish lock makes the second wait and then find nothing to do.
@@ -371,7 +372,7 @@ Cloud Scheduler API, and creates or updates the three jobs. To renew, create a n
 The token is also kept in each job's request headers, where only people with
 access to the `meatyblog` project can see it. CI never reads it:
 `grant-ci-access.sh` lets the expiry job see its expiry date, not its value.
-Three jobs are within Cloud Scheduler's free tier.
+The first three jobs are within Cloud Scheduler's free tier; the fourth costs about $0.10 a month.
 
 **Check the jobs:** Google Cloud console → Cloud Scheduler, or
 `gcloud scheduler jobs list --project meatyblog --location us-central1`. A
@@ -772,6 +773,35 @@ conversations worth joining and analytics (SOCIAL-36). It runs on Cloud Run
 behind Identity-Aware Proxy and is documented in [`panel/README.md`](../../panel/README.md);
 deploy it with `pnpm panel:deploy`.
 
+### Collecting signals from open sources
+
+The **Signals collect** workflow (SOCIAL-38) runs twice a day, at 11:17 and
+23:17 UTC, and gathers new items from the sources listed in
+[`signals/sources.yaml`](../../signals/sources.yaml), which you can edit:
+
+| Source | What | Cost and terms |
+| :-- | :-- | :-- |
+| Hacker News | Stories whose title or link matches a query, with at least `min_points` | Free (Algolia's public API) |
+| Hugging Face | Daily papers mentioning a keyword; the trending models | Free public API |
+| arXiv | Newest papers per query | Free; the collector waits 3 seconds between queries, as arXiv asks |
+| GitHub | New releases of the listed repositories | Free; uses the workflow's token for a higher rate limit |
+| Blogs | Entries of the listed RSS/Atom feeds | Free |
+
+Reddit is not collected: it refuses requests without a registered API app,
+which would be its own setup.
+
+Items are stored unranked in `gs://meatyblog-content/signals/`: one file per
+day (`items/YYYY-MM-DD.json`) and an index of what was already seen
+(`seen.json`), so a link is kept once even if two sources carry it. Each item
+has its source, title, link, date and a short excerpt. Day files older than 30
+days are deleted. A source that fails is reported in the run and skipped.
+Ranking (SOCIAL-40) decides what the panel shows.
+
+```bash
+pnpm signals:collect --dry-run   # collect and count; store nothing
+gh workflow run signals-collect.yml --ref main
+```
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:
@@ -853,7 +883,7 @@ so it gets its own, narrower grant (SOCIAL-14):
 | Who | Can |
 | :-- | :-- |
 | Any run of this repository (branches, pull requests, main) | Read objects in `meatyblog-content` (the build's content) |
-| Runs on `main` only | Read each `social-*` secret except app secrets and the scheduler's GitHub token; create, update and delete objects under `social-ledger/` |
+| Runs on `main` only | Read each `social-*` secret except app secrets and the scheduler's GitHub token; create, update and delete objects under `social-ledger/` and `signals/` |
 | Jobs in the `token-expiry` environment (deploys from `main` only) | Read each `social-*` secret's metadata, never its value (see [Token expiry](#token-expiry)) |
 | Runs on `main` only, for X (SOCIAL-27) | Also add versions to `social-x-refresh-token` (X replaces it on every use) and read `social-x-app-secret` |
 | Jobs in the `token-refresh` environment (deploys from `main` only) | Read, add versions to, update and prune `social-threads-access-token` and `social-x-refresh-token` only, and read `social-x-app-secret` (see [Token refresh](#token-refresh)) |

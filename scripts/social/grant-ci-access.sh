@@ -145,14 +145,16 @@ done
 # `gcloud storage buckets add-iam-policy-binding` does not request, so edit the
 # policy directly: read it, add the binding if missing, write it back. The
 # etag read with it makes the write fail rather than clobber a concurrent change.
-EXPRESSION="resource.name.startsWith('projects/_/buckets/${BUCKET}/objects/${LEDGER_PREFIX}')"
-policy=$(mktemp)
-trap 'rm -f "$policy"' EXIT
-gcloud storage buckets get-iam-policy "gs://${BUCKET}" --format json >"$policy"
-status=0
-python3 - "$policy" "$MAIN" "$EXPRESSION" "$LEDGER_PREFIX" <<'PY' || status=$?
+# Runs on main may write under two prefixes, each its own binding: the social
+# ledger, and the signals the panel's collectors gather (SOCIAL-38).
+grant_prefix() {
+  local prefix=$1 title=$2 policy status=0
+  local expression="resource.name.startsWith('projects/_/buckets/${BUCKET}/objects/${prefix}')"
+  policy=$(mktemp)
+  gcloud storage buckets get-iam-policy "gs://${BUCKET}" --format json >"$policy"
+  python3 - "$policy" "$MAIN" "$expression" "$prefix" "$title" <<'PY' || status=$?
 import json, sys
-path, member, expression, prefix = sys.argv[1:]
+path, member, expression, prefix, title = sys.argv[1:]
 with open(path) as f:
     policy = json.load(f)
 bindings = policy.setdefault("bindings", [])
@@ -164,7 +166,7 @@ bindings.append({
     "role": "roles/storage.objectUser",
     "members": [member],
     "condition": {
-        "title": "social-ledger-only",
+        "title": title,
         "description": f"Only objects under {prefix}",
         "expression": expression,
     },
@@ -173,10 +175,14 @@ policy["version"] = 3
 with open(path, "w") as f:
     json.dump(policy, f)
 PY
-case $status in
-  0) run gcloud storage buckets set-iam-policy "gs://${BUCKET}" "$policy" --format none ;;
-  10) echo "Ledger grant on gs://${BUCKET} already present." ;;
-  *) echo "Could not prepare the bucket policy (exit $status)." >&2; exit 1 ;;
-esac
+  case $status in
+    0) run gcloud storage buckets set-iam-policy "gs://${BUCKET}" "$policy" --format none ;;
+    10) echo "Grant on gs://${BUCKET}/${prefix} already present." ;;
+    *) echo "Could not prepare the bucket policy (exit $status)." >&2; rm -f "$policy"; exit 1 ;;
+  esac
+  rm -f "$policy"
+}
+grant_prefix "$LEDGER_PREFIX" social-ledger-only
+grant_prefix signals/ signals-only
 
 echo "Done. Check from GitHub: run the 'Social access check' workflow on main."

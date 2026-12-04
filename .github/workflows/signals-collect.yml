@@ -1,0 +1,47 @@
+name: Signals collect
+
+# Collects topic signals for the private panel (SOCIAL-38) from the sources in
+# signals/sources.yaml into gs://meatyblog-content/signals/, twice a day.
+# Cloud Scheduler starts it (SOCIAL-29); the cron below is GitHub's own, kept in
+# step with the scheduler job. See scripts/social/README.md, "Signals panel".
+# Run by hand: gh workflow run signals-collect.yml --ref main
+
+on:
+  schedule:
+    - cron: '17 11,23 * * *'   # 06:17 and 18:17 Eastern (winter)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signals-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect signals
+    # Writes under signals/ are granted to runs on main only (grant-ci-access.sh).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # required for keyless Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: meatyblog
+          workload_identity_provider: projects/200509562639/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+      - name: Enable Corepack (activates pinned pnpm)
+        run: corepack enable
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Collect
+        run: pnpm signals:collect
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # higher rate limit for release lookups
