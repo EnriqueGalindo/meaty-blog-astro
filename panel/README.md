@@ -29,8 +29,10 @@ anywhere.
 
 ## What it shows (SOCIAL-41)
 
-- **Reply opportunities:** ranked items of kind `reply` scoring 50 or more,
-  replies on your own posts first (from SOCIAL-39).
+- **Reply opportunities:** posts and mentions on X, Threads and Bluesky only
+  (SOCIAL-43), ranked `reply` and scoring 50 or more, replies on your own
+  posts first (collected by SOCIAL-39). An article ranked `reply` before this
+  rule shows under experiment ideas instead.
 - **Experiment ideas:** ranked items of kind `experiment` scoring 50 or more.
 - **Saved ideas:** what you saved, kept as a copy so it outlives the 30-day
   signals files.

@@ -1,7 +1,7 @@
 // Rank collected signals with Claude (SOCIAL-40).
 //
 // Each new item gets a relevance score (0-100), a kind (an experiment idea, a
-// reply opportunity, or neither) and a one-line reason, judged against the
+// reply opportunity on X, Threads or Bluesky, or neither) and a one-line reason, judged against the
 // blog's two pillars as the voice guide (social/VOICE.md, "Who is talking")
 // describes them. Items are scored once, in batches, and the result is written
 // back into the day file the item lives in. A run stops at its cost cap; what
@@ -21,6 +21,12 @@ export const BATCH = 40;
 export const RUN_CAP = 0.5;
 const PRICE = { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }; // Opus 5.5, $ per M tokens
 export const KINDS = ['experiment', 'reply', 'neither'];
+
+// Reply opportunities are posts and mentions on the platforms Enrique posts to
+// (SOCIAL-43). The conversation collectors (SOCIAL-39) mark those items with
+// type "conversation"; anything else, however discussable, is at most an idea.
+export const CONVERSATION_SOURCES = ['X', 'Threads', 'Bluesky'];
+export const isConversation = (item) => item.type === 'conversation' && CONVERSATION_SOURCES.includes(item.source);
 
 export class RankError extends Error {}
 
@@ -64,7 +70,7 @@ export function rankSystem(about) {
     '</author>',
     '',
     'For each item give:',
-    '- kind: "experiment" if it could spark an experiment or a blog post of his own (a new model, method, release, benchmark or practice he could test or apply on his own hardware or lakehouse); "reply" if it is a discussion where a reply from him, drawing on what he has built or measured, would add something; otherwise "neither".',
+    '- kind: "experiment" if it could spark an experiment or a blog post of his own: a new model, method, release, benchmark or practice he could test or apply on his own hardware or lakehouse, or an article he could answer with a post of his own; "reply" only for items marked `conversation: yes` (posts and mentions on X, Threads or Bluesky) where a reply from him, drawing on what he has built or measured, would add something; otherwise "neither". Never use "reply" for an item without `conversation: yes`.',
     '- score: 0 to 100, how much he would want to see it today. Above 70 only for items squarely on one of his two pillars; below 30 for general tech news.',
     '- reason: one plain sentence saying why, naming the connection to his work. No hype.',
     'Judge only from what the item says. Return one result per item, using its index i.',
@@ -78,7 +84,15 @@ export function rankUser(items) {
       .filter(([k, v]) => v !== undefined && v !== null && ['points', 'comments', 'likes', 'upvotes', 'repo', 'tag'].includes(k))
       .map(([k, v]) => `${k} ${v}`)
       .join(', ');
-    return [`<item i="${i}">`, `source: ${it.source}`, `title: ${it.title}`, it.excerpt ? `excerpt: ${it.excerpt}` : '', meta ? `numbers: ${meta}` : '', '</item>']
+    return [
+      `<item i="${i}">`,
+      `source: ${it.source}`,
+      isConversation(it) ? `conversation: yes${it.own ? ' (a reply to his own post)' : ''}` : '',
+      `title: ${it.title}`,
+      it.excerpt ? `excerpt: ${it.excerpt}` : '',
+      meta ? `numbers: ${meta}` : '',
+      '</item>',
+    ]
       .filter(Boolean)
       .join('\n');
   });
@@ -155,6 +169,7 @@ export async function rankStore({ store, client, system, days = 2, now = new Dat
       const s = scores.get(j);
       if (!s) return; // not scored this time: stays unscored, retried next run
       if (x.it.own) s.kind = 'reply';
+      else if (s.kind === 'reply' && !isConversation(x.it)) s.kind = 'experiment'; // SOCIAL-43
       Object.assign(files.get(x.file)[x.idx], s, { scoredAt: now.toISOString() });
       touched.add(x.file);
       scored += 1;

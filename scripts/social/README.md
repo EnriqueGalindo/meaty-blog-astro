@@ -806,12 +806,17 @@ gh workflow run signals-collect.yml --ref main
 
 Right after collecting, the same workflow scores the new items with Claude
 (SOCIAL-40). Each gets a **score** (0–100), a **kind** (`experiment`: could
-spark an experiment or post of your own; `reply`: a discussion where you could
-add something; or `neither`) and a one-line **reason**, judged against the
+spark an experiment or a post of your own, including an article you could
+answer with a post; `reply`: a post or mention on X, Threads or Bluesky where
+you could add something; or `neither`) and a one-line **reason**, judged against the
 "Who is talking" section of the voice guide, so editing that section changes
 what counts as relevant. Scores are written into the day files; the panel will
 show the best ones (SOCIAL-41).
 
+- **Reply means a conversation on your platforms** (SOCIAL-43): only items
+  the conversation collectors (SOCIAL-39) mark as `type: "conversation"` from
+  X, Threads or Bluesky can be replies. The prompt says so, and the ranker
+  turns any other "reply" into `experiment`.
 - Items are scored once, in batches of 40, by Claude Opus 5.5 at low effort,
   with structured output. A first run scored 54 items for about **$0.09**, so
   at two runs a day expect a few dollars a month.
