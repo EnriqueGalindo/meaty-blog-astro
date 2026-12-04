@@ -49,7 +49,7 @@ const req = (url = '/', headers = { 'x-goog-iap-jwt-assertion': 'tok' }) => ({ m
 const opts = (email) => ({ audience: AUD, allowed: 'Me@Example.com', verifyToken: async () => ({ email, sub: 's' }) });
 
 test('only the allowed account sees the page; everyone else gets nothing', async () => {
-  const ok = await handle(req(), opts('me@example.com'));
+  const ok = await handle(req(), { ...opts('me@example.com'), store: { read: async () => ({ value: null, generation: '0' }) } });
   assert.equal(ok.status, 200);
   assert.match(ok.body, /Signed in as me@example\.com/);
   assert.equal((await handle(req(), opts('someone@else.com'))).status, 403);
@@ -59,7 +59,7 @@ test('only the allowed account sees the page; everyone else gets nothing', async
 });
 
 test('the page escapes what it shows and asks not to be indexed', () => {
-  const html = page({ email: '<script>x</script>' });
+  const html = page({ email: '<script>x</script>', data: { replies: [], ideas: [], saved: [] } });
   assert.doesNotMatch(html, /<script>x/);
   assert.match(html, /noindex/);
 });
