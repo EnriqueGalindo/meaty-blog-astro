@@ -22,8 +22,25 @@ anywhere.
   than trust the plain email header. `iap.mjs` does that on every request, and
   `server.mjs` then compares the email with `PANEL_ALLOWED_EMAIL`, so even a
   misconfigured IAP shows nothing to anyone else.
-- It runs as `panel-runtime@`, which has no roles yet. Later cards grant it
-  read access to the signals store and nothing more.
+- It runs as `panel-runtime@`, which may read the ranked signals (objects
+  under `gs://meatyblog-content/signals/items/`) and read and write one file,
+  `signals/state.json`, where your dismissals and saved ideas live. Nothing
+  else, through two conditional bucket bindings `pnpm panel:deploy` sets.
+
+## What it shows (SOCIAL-41)
+
+- **Reply opportunities:** ranked items of kind `reply` scoring 50 or more,
+  replies on your own posts first (from SOCIAL-39).
+- **Experiment ideas:** ranked items of kind `experiment` scoring 50 or more.
+- **Saved ideas:** what you saved, kept as a copy so it outlives the 30-day
+  signals files.
+
+Each list covers the last 7 days, best first, at most 20 items, each with its
+score, source, date, the reason it was picked and a link that opens it on its
+site. **Dismiss** hides an item for good; **Save** moves it to saved ideas;
+**Remove** takes it out again. The buttons are plain forms, accepted only from
+the panel's own pages (`Origin` and `Sec-Fetch-Site` are checked), so another
+site cannot press them with your sign-in. The panel never posts anywhere.
 
 ## Deploy
 
@@ -48,4 +65,6 @@ also within the free tier at this pace.
 ## Test
 
 `pnpm test` runs `panel/*.test.mjs`: token checks (forged, foreign, expired,
-wrong audience), the allowed-account check and the page.
+wrong audience), the allowed-account check, the lists, dismiss, save and
+remove (including a write that loses a race), the storage client, the origin
+check and escaping.

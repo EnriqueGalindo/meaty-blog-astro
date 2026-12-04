@@ -11,8 +11,10 @@
 #
 # What it sets up, once:
 #   - the IAP API and IAP's service agent;
-#   - panel-runtime@: the identity the panel runs as (no roles yet; later cards
-#     grant read access to the signals store);
+#   - panel-runtime@: the identity the panel runs as. It may read the ranked
+#     signals (objects under signals/items/) and read and write Enrique's
+#     choices (signals/state.json) in the content bucket, and nothing else
+#     (SOCIAL-41);
 #   - panel-build@: builds the container from panel/ (roles/run.builder), since
 #     the org policy blocks the default service account's automatic grants.
 # Every run: deploys panel/ from source with IAP on and unauthenticated access
@@ -53,6 +55,39 @@ ensure_sa panel-runtime "Signals panel (Cloud Run runtime)"
 ensure_sa panel-build "Signals panel (Cloud Build)"
 run gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:${BUILD_SA}" \
   --role roles/run.builder --condition None --format none
+
+# The panel's bucket access, as conditional bindings (policy version 3, so the
+# policy is edited directly, as grant-ci-access.sh does for CI).
+BUCKET=meatyblog-content
+bucket_grant() {
+  local role=$1 title=$2 expression=$3 policy status=0
+  policy=$(mktemp)
+  gcloud storage buckets get-iam-policy "gs://${BUCKET}" --format json >"$policy"
+  python3 - "$policy" "serviceAccount:${RUNTIME_SA}" "$role" "$title" "$expression" <<'PY' || status=$?
+import json, sys
+path, member, role, title, expression = sys.argv[1:]
+with open(path) as f:
+    policy = json.load(f)
+bindings = policy.setdefault("bindings", [])
+for b in bindings:
+    if b.get("role") == role and member in b.get("members", []) and b.get("condition", {}).get("expression") == expression:
+        sys.exit(10)
+bindings.append({"role": role, "members": [member], "condition": {"title": title, "expression": expression}})
+policy["version"] = 3
+with open(path, "w") as f:
+    json.dump(policy, f)
+PY
+  case $status in
+    0) run gcloud storage buckets set-iam-policy "gs://${BUCKET}" "$policy" --format none ;;
+    10) echo "Bucket grant ${title} already present." ;;
+    *) echo "Could not prepare the bucket policy (exit $status)." >&2; rm -f "$policy"; exit 1 ;;
+  esac
+  rm -f "$policy"
+}
+bucket_grant roles/storage.objectViewer panel-signals-read \
+  "resource.name.startsWith('projects/_/buckets/${BUCKET}/objects/signals/items/')"
+bucket_grant roles/storage.objectUser panel-state-write \
+  "resource.name == 'projects/_/buckets/${BUCKET}/objects/signals/state.json'"
 
 run gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
   --source "$ROOT/panel" \
