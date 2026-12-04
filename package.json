@@ -21,7 +21,7 @@
     "social:linkedin-auth": "node --env-file-if-exists=.env scripts/social/linkedin-auth-cli.mjs",
     "social:x-auth": "node --env-file-if-exists=.env scripts/social/x-auth-cli.mjs",
     "social:scheduler-setup": "node scripts/social/scheduler-cli.mjs",
-    "social:threads-refresh": "node scripts/social/threads-refresh-cli.mjs",
+    "social:token-refresh": "node --env-file-if-exists=.env scripts/social/token-refresh-cli.mjs",
     "social:check-access": "node scripts/social/check-access.mjs",
     "social:check-expiry": "node scripts/social/check-expiry.mjs --dry-run",
     "prepare": "git config core.hooksPath .githooks || true"

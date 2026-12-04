@@ -20,6 +20,15 @@ export const REFRESH_LABEL = 'social-token-refresh';
 export const MIN_AGE_MS = 24 * 60 * 60 * 1000;
 export const KEEP_VERSIONS = 2;
 const README = 'https://github.com/EnriqueGalindo/meaty-blog-astro/blob/main/scripts/social/README.md#getting-a-token';
+const THREADS_FIX = [
+  "Posting to Threads keeps working until the current token expires (its date is the secret's `expires-at` annotation; the weekly token-expiry check warns 14 days ahead). If the token was revoked or has expired, get a new one:",
+  '',
+  '```bash',
+  'pnpm social:threads-auth --long-lived',
+  '```',
+  '',
+  `([README](${README}).)`,
+].join('\n');
 
 /**
  * Refresh the Threads token if it is old enough.
@@ -60,13 +69,25 @@ export async function refreshThreadsToken({ readToken, secrets, mask = () => {},
 
 /**
  * Open an issue for a failed refresh, or close it once the token is healthy.
+ * One issue per secret, found by its marker. Defaults are for Threads.
+ * @param {{ error?: Error, github: object, runUrl: string, now?: () => Date,
+ *           secretId?: string, platform?: string, fix?: string }} opts
+ *   `fix`: Markdown saying how to get a new token when refreshing cannot work.
  * @returns {Promise<{ action: 'opened' | 'updated' | 'closed', number: number } | null>}
  */
-export async function syncRefreshIssue({ error, github, runUrl, now = () => new Date() }) {
-  const open = (await openIssuesByKey(github, REFRESH_LABEL, REFRESH_LABEL)).get(TOKEN_SECRET);
+export async function syncRefreshIssue({
+  error,
+  github,
+  runUrl,
+  now = () => new Date(),
+  secretId = TOKEN_SECRET,
+  platform = 'Threads',
+  fix = THREADS_FIX,
+}) {
+  const open = (await openIssuesByKey(github, REFRESH_LABEL, REFRESH_LABEL)).get(secretId);
   if (!error) {
     if (!open) return null;
-    await github.comment(open.number, `The Threads token refreshed (or was healthy) on ${now().toISOString().slice(0, 10)}: ${runUrl}. Closing.`);
+    await github.comment(open.number, `The ${platform} token refreshed (or was healthy) on ${now().toISOString().slice(0, 10)}: ${runUrl}. Closing.`);
     await github.updateIssue(open.number, { state: 'closed', state_reason: 'completed' });
     return { action: 'closed', number: open.number };
   }
@@ -76,22 +97,18 @@ export async function syncRefreshIssue({ error, github, runUrl, now = () => new 
     return { action: 'updated', number: open.number };
   }
   const body = [
-    `The weekly refresh of the Threads token (Secret Manager secret \`${TOKEN_SECRET}\`) failed:`,
+    `The weekly refresh of the ${platform} token (Secret Manager secret \`${secretId}\`) failed:`,
     '',
     why,
     '',
     `Run: ${runUrl}`,
     '',
-    'Posting to Threads keeps working until the current token expires (its date is the secret\'s `expires-at` annotation; the weekly token-expiry check warns 14 days ahead). If the token was revoked or has expired, get a new one:',
+    fix,
     '',
-    '```bash',
-    'pnpm social:threads-auth --long-lived',
-    '```',
+    'Otherwise rerun the refresh: `gh workflow run social-token-refresh.yml --ref main`. The next good run closes this issue.',
     '',
-    `([README](${README}).) Otherwise rerun the refresh: \`gh workflow run social-token-refresh.yml --ref main\`. The next good run closes this issue.`,
-    '',
-    issueMarker(REFRESH_LABEL, TOKEN_SECRET),
+    issueMarker(REFRESH_LABEL, secretId),
   ].join('\n');
-  const issue = await github.createIssue({ title: 'Threads token refresh failed', body, labels: [REFRESH_LABEL] });
+  const issue = await github.createIssue({ title: `${platform} token refresh failed`, body, labels: [REFRESH_LABEL] });
   return { action: 'opened', number: issue.number };
 }
