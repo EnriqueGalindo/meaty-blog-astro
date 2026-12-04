@@ -30,6 +30,7 @@ platforms:
 | `approved` | yes | `true` or `false`. Only an approved draft is publishable. |
 | `platforms` | yes | One entry per platform to post to. Leave a platform out to skip it; at least one is needed. |
 | `platforms.<name>.text` | yes | The post text for that platform. |
+| `platforms.<name>.not_before` | no | Post on that platform no earlier than this ISO 8601 timestamp (with time zone), instead of its usual window. See [Posting times](#posting-times). |
 
 Platforms and their text limits (defined once, in `platforms.mjs`):
 
@@ -240,6 +241,57 @@ which could leave a post published but unrecorded.
 ```bash
 gh workflow run social-publish.yml --ref main -f dry_run=true   # preview
 gh workflow run social-publish.yml --ref main                   # publish now
+```
+
+### Posting times
+
+A post does not go to every platform at once (SOCIAL-19). The first run that
+finds it live records that moment in the ledger (`liveSince`), and each
+platform then posts in the first run that is both past its delay and inside its
+window, in US Eastern time (`America/Indiana/Indianapolis`, so daylight saving
+is handled):
+
+| Platform | Delay after live | Window (Eastern) | Why |
+| :-- | :-- | :-- | :-- |
+| Bluesky | none | any day, 08:00–21:00 | The hour barely matters there (a within-account study found no difference); just not overnight. |
+| X | 1 hour | Tue–Thu, 09:30–11:30 | US morning overlaps European afternoon, which suits the local-LLM audience. Most reach comes in the first hour or two. |
+| Threads | 1 hour | Tue–Thu, 11:00–13:00 | Weekday late morning leads every Threads study; evenings and weekends trail. |
+| LinkedIn | 2 hours | Tue–Thu, 12:30–14:30 | Tech audiences engage midweek, late morning to mid-afternoon; lunchtime leaves time to answer early comments. |
+
+So a post deployed on Wednesday at 9 AM goes to Bluesky at once, X around 10,
+Threads around 11 and LinkedIn after 12:30; one deployed on Friday evening goes
+to Bluesky at once and to the others on Tuesday. A missed slot waits for the
+next window rather than posting at night. Until its time, a platform is reported
+as **scheduled** (in the log, the run summary and `--dry-run`), which is not an
+error. The rules live in `PLATFORMS` in `platforms.mjs`.
+
+The windows come from a round of research on 2026-12-03 (Buffer, Sprout Social
+and Hootsuite studies of millions of posts, 2025–2026, plus each platform's own
+statements). Treat them as a starting point: the studies are aggregates of
+mostly brand accounts and disagree on the exact hour, and none covers this
+niche. After 10–20 posts, the blog's own engagement data (SOCIAL-8) should
+replace them. Findings worth knowing beyond the hour:
+
+- Early replies help on every platform; answering comments in the first hour
+  is the strongest lever the author has.
+- LinkedIn: a link in the post cuts median reach by roughly a fifth (one study
+  of 1.3M posts); a substantive summary in the text matters more than timing.
+- X: link posts from non-Premium accounts get little reach; X says it no
+  longer penalises links, and putting the link in a reply is untested.
+- Threads: one topic tag per post is said to raise views; link clicks are no
+  longer shown in Insights.
+- Bluesky: links are not de-promoted; topic feeds pick posts by keyword or
+  hashtag, not time.
+
+**Override one post** with `not_before:` on a platform in the draft, an ISO 8601
+timestamp with its time zone (quote it). It replaces the delay and the window:
+
+```yaml
+platforms:
+  linkedin:
+    text: |
+      …
+    not_before: "2026-12-16T08:00:00-05:00"
 ```
 
 ### Cloud Scheduler

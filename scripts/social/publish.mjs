@@ -13,6 +13,7 @@
 // Everything it talks to is passed in (draft loader, ledger, adapters, the
 // liveness check), so the whole flow is tested with fakes and no real account.
 import { PLATFORMS } from './platforms.mjs';
+import { describeTime, whenDue } from './schedule.mjs';
 
 /** Public URL of a post. Hosting is configured with trailing slashes. */
 export const postUrl = (siteUrl, slug) => new URL(`/posts/${slug}/`, siteUrl).href;
@@ -33,10 +34,23 @@ export async function isLive(url, { fetchImpl = fetch, timeoutMs = 15000 } = {})
 }
 
 /**
+ * When the post went live, as the ledger has it. A real run that finds the post
+ * live with nothing recorded records `now`; a dry run, or a post that is not
+ * live, only assumes `now` and records nothing.
+ */
+async function liveSinceOf({ slug, record, live, dryRun, ledger, now }) {
+  if (record.liveSince) return new Date(record.liveSince);
+  if (dryRun || !live) return now;
+  return ledger.markLive(slug, now);
+}
+
+/**
  * @typedef {object} Outcome
  * @property {string} platform
- * @property {'published'|'already-published'|'no-adapter'|'would-publish'|'failed'|'unrecorded'} status
+ * @property {'published'|'already-published'|'no-adapter'|'would-publish'|'scheduled'|'failed'|'unrecorded'} status
  *   `unrecorded` = the post went out but could not be written to the ledger.
+ *   `scheduled` = not this platform's time yet (SOCIAL-19); see `at`. Not an error.
+ * @property {string} [at]      ISO time the platform posts, or would post.
  * @property {string} [text]    Text sent, or that would be sent.
  * @property {string} [url]     The platform's post URL, when known.
  * @property {string} [id]      The platform's post ID, when known.
@@ -53,6 +67,8 @@ export async function isLive(url, { fetchImpl = fetch, timeoutMs = 15000 } = {})
  * @param {{ get: Function, record: Function }} opts.ledger
  * @param {(slug: string) => Promise<object>} opts.loadDraft
  * @param {(url: string) => Promise<{ live: boolean, detail: string }>} [opts.checkLive]
+ * @param {() => Date} [opts.now]
+ * @param {typeof PLATFORMS} [opts.rules]  posting rules (`when`); tests pass their own
  * @returns {Promise<{ slug: string, url: string, dryRun: boolean, ok: boolean,
  *                     blockers: string[], outcomes: Outcome[] }>}
  *   `blockers` are reasons a real run publishes nothing at all. `ok` is false if
@@ -60,7 +76,7 @@ export async function isLive(url, { fetchImpl = fetch, timeoutMs = 15000 } = {})
  * @throws DraftError (missing/invalid draft) or LedgerError (ledger unreadable)
  *   — in both cases before anything is published.
  */
-export async function publish({ slug, dryRun = false, siteUrl, adapters, ledger, loadDraft, checkLive = isLive }) {
+export async function publish({ slug, dryRun = false, siteUrl, adapters, ledger, loadDraft, checkLive = isLive, now = () => new Date(), rules = PLATFORMS }) {
   const draft = await loadDraft(slug);
   const url = postUrl(siteUrl, slug);
   const result = { slug, url, dryRun, ok: false, blockers: [], outcomes: [] };
@@ -79,10 +95,12 @@ export async function publish({ slug, dryRun = false, siteUrl, adapters, ledger,
 
   // Read the ledger once, up front: if it cannot be read, nothing is published.
   const record = await ledger.get(slug);
+  const clock = now();
+  const liveSince = await liveSinceOf({ slug, record, live, dryRun, ledger, now: clock });
 
   for (const platform of Object.keys(PLATFORMS)) {
     if (!Object.hasOwn(draft.platforms, platform)) continue;
-    const { text } = draft.platforms[platform];
+    const { text, notBefore } = draft.platforms[platform];
     const post = { slug, text, url };
 
     if (Object.hasOwn(record.posts, platform)) {
@@ -96,13 +114,22 @@ export async function publish({ slug, dryRun = false, siteUrl, adapters, ledger,
       continue;
     }
 
+    // Each platform waits for its own slot (SOCIAL-19).
+    const slot = whenDue({ platform, liveSince, now: clock, notBefore, rules });
+    const at = slot.at.toISOString();
+
     if (dryRun) {
       try {
         const preview = adapter.preview ? await adapter.preview(post) : undefined;
-        result.outcomes.push({ platform, status: 'would-publish', text, preview });
+        result.outcomes.push({ platform, status: 'would-publish', text, preview, at });
       } catch (e) {
         result.outcomes.push({ platform, status: 'failed', text, error: `preview failed: ${e.message}` });
       }
+      continue;
+    }
+
+    if (!slot.due) {
+      result.outcomes.push({ platform, status: 'scheduled', at });
       continue;
     }
 
@@ -171,6 +198,8 @@ export const PENDING_CAP = 3;
  * @param {{ get: Function, record: Function }} opts.ledger
  * @param {(slug: string) => Promise<object>} opts.loadDraft
  * @param {(url: string) => Promise<{ live: boolean, detail: string }>} [opts.checkLive]
+ * @param {() => Date} [opts.now]
+ * @param {typeof PLATFORMS} [opts.rules]
  * @returns {Promise<{ dryRun: boolean, ok: boolean, posts: PendingPost[] }>}
  */
 export async function publishPending({
@@ -182,6 +211,8 @@ export async function publishPending({
   ledger,
   loadDraft,
   checkLive = isLive,
+  now = () => new Date(),
+  rules = PLATFORMS,
 }) {
   const posts = [];
   let due = 0;
@@ -215,6 +246,17 @@ export async function publishPending({
         posts.push({ slug, state: 'waiting', reason: `the post is not live at ${url} (${live.detail})` });
         continue;
       }
+
+      // Nothing to do until a platform's slot comes (SOCIAL-19). A real run
+      // records when the post went live first, so the slots stay put.
+      const clock = now();
+      const liveSince = await liveSinceOf({ slug, record, live: true, dryRun, ledger, now: clock });
+      const slots = missing.map((p) => ({ p, ...whenDue({ platform: p, liveSince, now: clock, notBefore: draft.platforms[p].notBefore, rules }) }));
+      if (!dryRun && !slots.some((x) => x.due)) {
+        const next = slots.map((x) => `${PLATFORMS[x.p].label} ${describeTime(x.at)}`).join(', ');
+        posts.push({ slug, state: 'waiting', reason: `scheduled: ${next}` });
+        continue;
+      }
       if (due >= cap) {
         posts.push({ slug, state: 'waiting', reason: `over this run's cap of ${cap} posts; the next run takes it` });
         continue;
@@ -230,6 +272,8 @@ export async function publishPending({
         ledger,
         loadDraft: async () => draft,
         checkLive: async () => live,
+        now: () => clock,
+        rules,
       });
       posts.push({ slug, state: dryRun ? 'would-publish' : 'published', result });
     } catch (e) {
@@ -255,7 +299,7 @@ export function oldestFirst(slugs, addedAt = {}) {
 
 /** The machine-readable result of a run, for --json: outcomes only, no text or previews. */
 export function toJson(run) {
-  const outcome = ({ platform, status, url, id, error }) => ({ platform, status, url, id, error });
+  const outcome = ({ platform, status, url, id, error, at }) => ({ platform, status, url, id, error, at });
   return {
     dryRun: run.dryRun,
     ok: run.ok,

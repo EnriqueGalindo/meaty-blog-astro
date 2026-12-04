@@ -12,6 +12,9 @@ import { ADAPTERS } from './adapters/index.mjs';
 import { PLATFORMS } from './platforms.mjs';
 import { memoryStore, fakeAdapter } from './testing.mjs';
 
+// The flow tests post as soon as a post is live; posting windows have their own tests.
+const IMMEDIATE = Object.fromEntries(Object.entries(PLATFORMS).map(([k, v]) => [k, { ...v, when: {} }]));
+
 const SLUG = 'my-post';
 const SITE = 'https://example.blog';
 const URL_ = 'https://example.blog/posts/my-post/';
@@ -39,6 +42,7 @@ function world({ approved = true, live = true, adapters, store = memoryStore() }
     publish({
       slug: SLUG,
       siteUrl: SITE,
+      rules: IMMEDIATE,
       adapters: w.adapters,
       ledger: w.ledger,
       loadDraft: async (slug) => parseDraft(draftYaml({ approved }), { slug }),
@@ -194,7 +198,12 @@ test('a missing or invalid draft is reported as a DraftError', async () => {
 
 test('a post that went out but could not be recorded is flagged, with its URL', async () => {
   const w = world({ adapters: { bluesky: fakeAdapter('bluesky') } });
-  w.store.write = async () => {
+  // The first write (recording when the post went live) works; the record after posting fails.
+  const write = w.store.write.bind(w.store);
+  let writes = 0;
+  w.store.write = async (...a) => {
+    writes += 1;
+    if (writes === 1) return write(...a);
     throw new Error('permission denied');
   };
   const result = await w.run();
@@ -281,6 +290,7 @@ function pendingWorld({ drafts, live = {}, adapters, store = memoryStore() }) {
     publishPending({
       slugs: Object.keys(drafts),
       siteUrl: SITE,
+      rules: IMMEDIATE,
       adapters: w.adapters,
       ledger: w.ledger,
       loadDraft: async (slug) => {
@@ -418,6 +428,7 @@ test('the --json result has outcomes only: no post text or previews', async () =
     url: 'https://bluesky.example/post-a/1',
     id: 'bluesky-1',
     error: undefined,
+    at: undefined,
   });
   assert.equal(json.posts[0].url, 'https://example.blog/posts/post-a/');
   assert.equal(json.posts[1].state, 'waiting');
