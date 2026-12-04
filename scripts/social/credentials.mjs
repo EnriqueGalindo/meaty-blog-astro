@@ -30,6 +30,14 @@ export const CREDENTIALS = {
   X_REFRESH_TOKEN: 'social-x-refresh-token',
 };
 
+// Credentials only local commands use (SOCIAL-34). Looked up like CREDENTIALS
+// (environment first, then Secret Manager) but kept out of it, because CI's
+// access check reads every CREDENTIALS secret and CI is never granted these.
+export const LOCAL_CREDENTIALS = {
+  // For `pnpm social:draft` (SOCIAL-35). Anthropic keys do not expire.
+  ANTHROPIC_API_KEY: 'social-anthropic-api-key',
+};
+
 // The GitHub token Cloud Scheduler uses to start the workflows (SOCIAL-29).
 // Not in CREDENTIALS: no adapter or CI job reads it; only its expiry is checked.
 export const GITHUB_DISPATCH_SECRET = 'social-github-dispatch-token';
@@ -113,8 +121,9 @@ export function createCredentials({ env = process.env, readSecret = secretManage
    * @throws {CredentialError} if Secret Manager could not be read.
    */
   async function find(name) {
-    if (!Object.hasOwn(CREDENTIALS, name)) throw new CredentialError(`unknown credential ${name}`);
-    const secretId = CREDENTIALS[name];
+    const known = Object.hasOwn(CREDENTIALS, name) ? CREDENTIALS : Object.hasOwn(LOCAL_CREDENTIALS, name) ? LOCAL_CREDENTIALS : null;
+    if (!known) throw new CredentialError(`unknown credential ${name}`);
+    const secretId = known[name];
     if (env[name]) return { value: env[name], source: 'environment', secretId };
     if (!cache.has(name)) {
       cache.set(
