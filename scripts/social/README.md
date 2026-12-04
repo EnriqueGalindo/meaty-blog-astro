@@ -765,6 +765,13 @@ the post's ID and `https://x.com/i/status/<id>`.
 - `X_CLIENT_ID` comes from `.env` locally and from a **repository variable**
   in CI (`gh variable set X_CLIENT_ID --body <client id>`).
 
+## Signals panel
+
+A private page, for Enrique only, that will show experiment ideas,
+conversations worth joining and analytics (SOCIAL-36). It runs on Cloud Run
+behind Identity-Aware Proxy and is documented in [`panel/README.md`](../../panel/README.md);
+deploy it with `pnpm panel:deploy`.
+
 ## Credentials
 
 Platform credentials are looked up by `credentials.mjs` in this order:

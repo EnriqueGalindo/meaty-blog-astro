@@ -1,0 +1,8 @@
+{
+  "name": "meatyblog-panel",
+  "private": true,
+  "description": "Private signals panel for meaty.blog (SOCIAL-36). Runs on Cloud Run behind IAP.",
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": { "start": "node server.mjs" }
+}
