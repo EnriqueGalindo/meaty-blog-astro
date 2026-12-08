@@ -366,5 +366,61 @@
     ],
     "demoRefsOnly": [],
     "status": "referenced"
+  },
+  {
+    "id": "trellis-quantization-2-3-bits-hero",
+    "filename": "trellis-quantization-2-3-bits-hero.png",
+    "title": "Is trellis quantization best at 2 to 3 bits? — OG hero",
+    "description": "",
+    "alt": "The trellis edge in bits per weight at four quality levels: near zero or negative on WikiText, +0.14 rising to about +0.5 on chat text",
+    "contentType": "image/png",
+    "bytes": 92578,
+    "referencedBy": [
+      "hero:Is trellis quantization best at 2 to 3 bits?"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "trellis-quantization-2-3-bits-fig1",
+    "filename": "trellis-quantization-2-3-bits-fig1.png",
+    "title": "Is trellis quantization best at 2 to 3 bits? — figure 1",
+    "description": "",
+    "alt": "Two panels of quality against size for 40 files in eleven formats, WikiText above and chat text below. Trellis formats are solid lines, the others dashed. On WikiText the lowest curves at each size are codebook formats; on chat they are trellis formats.",
+    "contentType": "image/png",
+    "bytes": 313862,
+    "referencedBy": [
+      "blogPost:Is trellis quantization best at 2 to 3 bits?"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "trellis-quantization-2-3-bits-fig2",
+    "filename": "trellis-quantization-2-3-bits-fig2.png",
+    "title": "Is trellis quantization best at 2 to 3 bits? — figure 2",
+    "description": "",
+    "alt": "The trellis edge in bits per weight at four quality levels. On WikiText it is -0.03 and -0.05 at 2.69 and 2.76 bits, then -0.36 and -0.22 at 3.77 and 4.56 bits. On chat text it is +0.14, +0.14, +0.53 and +0.51.",
+    "contentType": "image/png",
+    "bytes": 142658,
+    "referencedBy": [
+      "blogPost:Is trellis quantization best at 2 to 3 bits?"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "trellis-quantization-2-3-bits-fig3",
+    "filename": "trellis-quantization-2-3-bits-fig3.png",
+    "title": "Is trellis quantization best at 2 to 3 bits? — figure 3",
+    "description": "",
+    "alt": "ik_llama.cpp's trellis KT files against its KS files. The KT files need 0.03 to 0.17 fewer bits per weight at 2.6 and 3.4 bits, and about the same at 4.3 bits.",
+    "contentType": "image/png",
+    "bytes": 188913,
+    "referencedBy": [
+      "blogPost:Is trellis quantization best at 2 to 3 bits?"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
   }
 ]
