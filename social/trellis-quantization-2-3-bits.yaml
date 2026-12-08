@@ -1,0 +1,47 @@
+# Social draft for /posts/trellis-quantization-2-3-bits/ (format: scripts/social/README.md).
+# Written by `pnpm social:draft` on 2026-12-08; review and edit, then set approved: true.
+approved: false
+
+platforms:
+  bluesky:
+    text: |
+      Is trellis quantization best at 2 to 3 bits?
+
+      I measured 40 quantized files of one 27B model. Trellis files are among the best, but their edge doesn't grow as bits fall; which kind wins depends more on the text you score on.
+
+      Caveat: one dense model, KL only, no task benchmarks. #LocalLLM
+
+  threads:
+    text: |
+      Is trellis quantization best at 2 to 3 bits, as the usual summary of the QTIP paper goes?
+
+      I measured 40 quantized files of one 27B model, in eleven formats, five of them trellis, scoring KL divergence from the full model on two texts. Trellis files are among the best, but the edge doesn't grow as bits fall: on chat text it is +0.14 bits per weight at 2.7 bits and +0.5 at 3.8.
+
+      Caveat: one dense model, and KL, not task benchmarks.
+    tag: "Local LLMs"
+
+  x:
+    text: |
+      Is trellis quantization best at 2 to 3 bits?
+
+      I measured 40 files of one 27B model. The trellis edge doesn't grow as bits fall: on chat text it is +0.14 bits per weight at 2.7 bits, +0.5 at 3.8.
+
+      Caveat: one dense model, KL only, no tasks.
+
+  linkedin:
+    text: |
+      Is trellis quantization best at 2 to 3 bits?
+
+      That is the usual summary of QTIP, the Cornell paper whose trellis coding is now behind EXL3, ik_llama.cpp's KT types and NariQ's GGUF files. I wanted to know whether it holds on a current model, against the quantized files people actually download. So I measured 40 files of one model, Qwen3.8-27B, in eleven formats, five of them trellis, and compared how far each one's next-word probabilities drift from the full model (KL divergence) on two texts: WikiText and the model's own chat replies.
+
+      My claim is narrow:
+
+      - Trellis files are among the best, but not uniformly the best. On WikiText the best file at each size is a codebook format; on the model's own chat text it is a trellis format.
+      - The trellis edge does not grow as bits fall. On chat it is +0.14 bits per weight at 2.7 bits and +0.5 at 3.8 and 4.6.
+      - Within one toolkit, a trellis code helps a little: ik_llama.cpp's trellis files beat its non-trellis files by 0.03 to 0.17 bits per weight at 2.6 and 3.4 bits, and by less or not at all at 4.3.
+
+      Read in bits saved rather than perplexity, the paper's own gain isn't concentrated at 2 bits either: about 0.25 to 0.4 bits per weight at 2 bits and 0.4 to 0.6 at 3.
+
+      Caveats: this is one dense 27B model, and quality here means KL from the full model; I ran no task benchmarks. I also contribute to MLXL3, the Mac engine I used to run most of the EXL3 files.
+
+      The file list with exact versions, the scripts, the raw measurements, the analysis and the two reviews of the post are public in the trellis-fit repository.
