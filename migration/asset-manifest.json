@@ -422,5 +422,19 @@
     ],
     "demoRefsOnly": [],
     "status": "referenced"
+  },
+  {
+    "id": "nobody-decided-to-spend-that-hero",
+    "filename": "nobody-decided-to-spend-that-hero.png",
+    "title": "Nobody Decided to Spend That: Databricks FinOps and Governance Hub — OG hero",
+    "description": "",
+    "alt": "Three switches: two turned off, and the one left on labeled OWNED",
+    "contentType": "image/png",
+    "bytes": 82916,
+    "referencedBy": [
+      "hero:Nobody Decided to Spend That: Databricks FinOps and Governance Hub"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
   }
 ]
