@@ -1,0 +1,47 @@
+# Social draft for /posts/nobody-decided-to-spend-that/ (format: scripts/social/README.md).
+# Written by `pnpm social:draft` on 2026-12-09; review and edit, then set approved: true.
+approved: true
+
+platforms:
+  bluesky:
+    text: |
+      Centralizing on Databricks made our bill climb. Most of the growth was warehouses and apps left on that nobody had chosen.
+
+      Our rule now: every running thing has a named owner, a named consumer, and a reason to be on at that hour.
+
+      Still in progress. #FinOps #Databricks
+
+  threads:
+    text: |
+      Centralizing on Databricks made our bill climb. The scheduled jobs we moved over were flat. Most of the growth was SQL warehouses and apps that stayed on around the clock: dev apps nobody stopped, a BI tool refreshing overnight, defaults nobody changed.
+
+      Our rule: every running thing has a named owner, a named consumer, and a reason to be on at that hour. Cost that nobody decided is a finding.
+
+      The standard is adopted; the transition to it is still in progress.
+    tag: "Data Engineering"
+
+  x:
+    text: |
+      Centralizing on Databricks made our bill climb. Most of the growth was warehouses and apps left on that nobody had chosen.
+
+      Our rule: every running thing has a named owner, a named consumer, and a reason to be on at that hour.
+
+      Still in progress.
+
+  linkedin:
+    text: |
+      Centralizing on Databricks made our bill climb, and most of the climb was things nobody had decided to leave running.
+
+      I'm the data architect at Pacers Sports & Entertainment. We spent a year moving scattered tools and manual processes onto one platform. When the bill kept rising, we broke it down by what was running. The scheduled jobs we had moved over were flat, slightly down even. The growth was in SQL warehouses, apps and AI.
+
+      What kept them awake was ordinary: a BI tool's refreshes running overnight and on weekends, an outside system polling a warehouse on a timer, development apps someone started and never stopped, jobs left in the faster default mode, apps calling the largest model tier because the example code did.
+
+      None of it was a decision. So our standard starts with one sentence: every running thing has a named owner, a named consumer, and a reason to be on at that hour. Cost that nobody decided is a finding, whatever its size.
+
+      The platform enforces almost none of this. A budget emails you after the threshold is passed, up to a day late. So every rule is labeled Enforced, Checked (a daily automated check) or Reviewed (a monthly cost review), and every Reviewed rule is a check we have not written yet.
+
+      Around that: Databricks' Governance Hub, in beta, for budgets and tag coverage; our own daily per-resource cost table and findings; owner tags on everything; showback by team, as the FinOps Foundation calls it; and a nightly job that stops development apps unless someone opts out.
+
+      The line I would defend hardest: nobody needs a ticket to try something. They need one to leave it running.
+
+      One caveat: this is still in progress. The standard is adopted, and the transition to it is in the works.
