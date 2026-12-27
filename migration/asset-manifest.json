@@ -436,5 +436,75 @@
     ],
     "demoRefsOnly": [],
     "status": "referenced"
+  },
+  {
+    "id": "3d-scan-isnt-ready-to-print-hero",
+    "filename": "3d-scan-isnt-ready-to-print-hero.png",
+    "title": "Your 3D Scan Isn't Ready to Print — OG hero",
+    "description": "",
+    "alt": "A painted Santa mug next to a gray 3D model of the same mug",
+    "contentType": "image/png",
+    "bytes": 532310,
+    "referencedBy": [
+      "hero:Your 3D Scan Isn't Ready to Print"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "santa-mug-photo-and-model",
+    "filename": "santa-mug-photo-and-model.jpg",
+    "title": "Your 3D Scan Isn't Ready to Print — santa mug photo and model",
+    "description": "",
+    "alt": "A painted Santa mug from the front and side, next to the gray 3D model the app made of it",
+    "contentType": "image/jpeg",
+    "bytes": 188389,
+    "referencedBy": [
+      "blogPost:Your 3D Scan Isn't Ready to Print"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "battery-scan-and-rebuilt",
+    "filename": "battery-scan-and-rebuilt.jpg",
+    "title": "Your 3D Scan Isn't Ready to Print — battery scan and rebuilt",
+    "description": "",
+    "alt": "Two views of a lumpy raw scan of a battery pack above the same two views of the rebuilt version with flat faces and crisp edges",
+    "contentType": "image/jpeg",
+    "bytes": 69718,
+    "referencedBy": [
+      "blogPost:Your 3D Scan Isn't Ready to Print"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "scooter-santa-steps",
+    "filename": "scooter-santa-steps.jpg",
+    "title": "Your 3D Scan Isn't Ready to Print — scooter santa steps",
+    "description": "",
+    "alt": "A Santa riding a scooter, shown as photos, as a raw scan with almost no face, and as a finished model with a face, beard, and folds in the coat",
+    "contentType": "image/jpeg",
+    "bytes": 239996,
+    "referencedBy": [
+      "blogPost:Your 3D Scan Isn't Ready to Print"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "claw-clip-scan-and-rebuilt",
+    "filename": "claw-clip-scan-and-rebuilt.jpg",
+    "title": "Your 3D Scan Isn't Ready to Print — claw clip scan and rebuilt",
+    "description": "",
+    "alt": "Two views of a raw scan of a claw clip, with melted-looking teeth, above the same two views of the rebuilt version, with separate but blocky teeth",
+    "contentType": "image/jpeg",
+    "bytes": 82882,
+    "referencedBy": [
+      "blogPost:Your 3D Scan Isn't Ready to Print"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
   }
 ]
