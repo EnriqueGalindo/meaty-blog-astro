@@ -1,0 +1,51 @@
+# Social draft for /posts/3d-scan-isnt-ready-to-print/ (format: scripts/social/README.md).
+# Written by `pnpm social:draft` on 2026-12-26 and edited.
+approved: true
+
+platforms:
+  bluesky:
+    text: |
+      A raw phone scan isn't ready to print. It's lumpy and soft, and a printer needs a closed solid.
+
+      I built an iPhone app to fix that. AI can suggest, but photos of the real object decide.
+
+      Very fine texture and thin shapes still don't work.
+
+      What would you scan first? #3DPrinting
+
+  threads:
+    text: |
+      A raw phone scan isn't ready to print. It's lumpy, the edges are soft, and a printer needs a closed solid with no holes.
+
+      Over Christmas I built an iPhone app that turns an object into a print file. AI repairs the scan, but the photos of the real object decide: if the result doesn't match, the app keeps the plain scan.
+
+      Battery pack: 94% outline match raw, 96% finished. Very fine texture and thin, open shapes still don't work.
+
+      What would you scan first? Tell me.
+    tag: "3D Printing"
+
+  x:
+    text: |
+      A raw phone scan isn't ready to print: it's lumpy, soft, and not a closed solid. I built an iPhone app to fix that.
+
+      AI can suggest, but photos of the real object decide.
+
+      Thin shapes and very fine texture still don't work.
+
+      What would you scan first?
+
+  linkedin:
+    text: |
+      A phone can scan a real object. That doesn't mean you can print the scan.
+
+      Over Christmas I built an iPhone app to turn a real object into a model for my 3D printer. Getting a shape off the table was the quick part. A raw scan comes out lumpy, with soft edges and filled-in gaps, and a printer needs one closed solid with no holes. Fixing that took most of the work.
+
+      You turn the object on a plate while the phone takes photos. The app builds a rough surface, then AI repairs it on a server in about 6 to 15 minutes. Manufactured parts and sculpted objects need opposite repairs, so there are two paths: one rebuilds clean shapes, and the other adds back detail.
+
+      The rule I like most: the AI can suggest, but the photos of the real object decide. If a result doesn't match them closely enough, the app keeps the plain scan.
+
+      On a battery pack, the outline match went from 94% raw to 96% finished. Overall size can be off by about 2 percent, which is 1 mm on a 50 mm part.
+
+      The caveats: that score only sees outlines, so I still judge detail by eye. Very fine texture and thin, open shapes still don't work.
+
+      Now I'm trying to find out whether an app like this could work for other people. What would you scan first, and what would you do with the copy? If you would never use it, I want to know that too.
