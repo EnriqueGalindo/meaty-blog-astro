@@ -36,7 +36,8 @@ test('Bluesky: replies and mentions of him are own conversations; search skips h
   assert.equal(calls[2].auth, undefined); // public search, no credentials sent
 });
 
-test('Threads: replies on his recent posts, not his own replies; a missing permission says how to fix it', async () => {
+test('Threads: replies on his recent posts, not his own replies; a missing permission says how to fix it', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW }); // the 14-day window counts back from today
   const fetchImpl = async (url) => {
     if (url.includes('/me?')) return json({ id: '42', username: 'meaty.blog' });
     if (url.includes('/me/threads')) return json({ data: [{ id: 'p1', timestamp: '2026-12-02T08:00:00Z' }, { id: 'old', timestamp: '2026-10-01T00:00:00Z' }] });
