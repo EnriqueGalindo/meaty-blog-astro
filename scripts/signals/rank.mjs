@@ -96,7 +96,8 @@ export function rankUser(items) {
       .filter(Boolean)
       .join('\n');
   });
-  return `Score these ${items.length} items.\n\n${lines.join('\n')}`;
+  // One item with half an emoji in it would make the API reject the whole batch.
+  return `Score these ${items.length} items.\n\n${lines.join('\n')}`.toWellFormed();
 }
 
 export function costOf(usage = {}) {

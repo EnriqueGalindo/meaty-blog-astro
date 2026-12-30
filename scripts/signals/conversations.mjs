@@ -14,15 +14,12 @@
 //            Review they cover only his own posts and other app testers.
 //   X        mentions ($0.001 per post, an "owned read") and one combined
 //            keyword search ($0.005 per post), under a daily read cap.
-const EXCERPT = 300;
+import { clip } from './text.mjs';
+
 const UA = 'meatyblog-signals/1.0 (+https://meaty.blog)';
 
 export class ConversationError extends Error {}
 
-const clip = (s, n = EXCERPT) => {
-  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
-  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
-};
 const titleOf = (handle, text) => `@${handle}: ${clip(text, 110)}`;
 
 async function call(what, url, { fetchImpl, headers = {}, method = 'GET', body }) {
