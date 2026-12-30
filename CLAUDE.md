@@ -83,6 +83,8 @@ Posts are shared to social platforms by a custom pipeline in `scripts/social/`
 - `pnpm social:publish <slug> [--dry-run]` posts one; `--pending` posts every
   due post. The **Social publish** workflow runs `--pending` every 30 minutes on
   `main`, so posts go out after deploy with no manual step.
+- The same run shares new videos once they are up, from files the Recipe Cut app
+  writes to `gs://meatyblog-content/social-videos/` (`scripts/social/videos.mjs`).
 - A GCS ledger (`gs://meatyblog-content/social-ledger/`) records what was posted
   so nothing posts twice. Credentials come from `.env` locally or Secret Manager
   (`social-*` secrets), keylessly in CI; only runs on `main` can read them.

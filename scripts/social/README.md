@@ -221,7 +221,8 @@ pnpm social:publish --pending --dry-run
 pnpm social:publish --pending [--json result.json]
 ```
 
-`--pending` publishes every post that is **due**: its draft is approved, the
+`--pending` publishes every post that is **due** (and then every due
+[video](#videos)): its draft is approved, the
 post is live, and at least one platform with an adapter is not in the ledger
 yet. This is what the scheduled workflow runs (SOCIAL-16). Each post gets one
 line:
@@ -326,6 +327,63 @@ platforms:
       …
     not_before: "2026-12-16T08:00:00-05:00"
 ```
+
+### Videos
+
+New videos (TikTok, Instagram, YouTube) go out through Buffer, from the author's
+Recipe Cut app. The same `--pending` run then shares each one on the blog's own
+accounts, with a link to the video. There is no pull request for a video: the
+author approves its link posts in the app, which writes them to the private
+content bucket. To change or stop one that has not gone out, do it in the app.
+
+**The file**, `gs://meatyblog-content/social-videos/<id>.json`, with a picture
+for link cards beside it (`<id>.jpg`):
+
+```json
+{
+  "version": 1,
+  "id": "video-i-built-a-shadow-box-0a1b2c3d4e5f",
+  "title": "I built a shadow box",
+  "videos": {
+    "instagram": { "buffer": "<Buffer post ID>", "due": "2026-12-31T15:26:47.000Z" },
+    "tiktok": { "buffer": "<Buffer post ID>", "due": "2027-01-03T14:35:47.000Z" }
+  },
+  "platforms": {
+    "threads": { "text": "…", "tag": "3D Printing", "link": "instagram" },
+    "x": { "text": "…", "link": "tiktok" }
+  }
+}
+```
+
+`platforms` takes the same fields, limits and `not_before` as a blog post's
+draft, plus `link`: which of `videos` that post links to.
+
+For each platform, `videos.mjs`:
+
+1. waits for the platform's [window](#posting-times), counted from when the
+   linked video went up instead of when a blog post went live;
+2. then asks Buffer about the video. Nothing goes out until Buffer says it was
+   sent and gives a link to the video itself, not to a profile. Buffer is not
+   asked earlier, because its free plan allows few requests;
+3. posts, and records it in the [ledger](#the-ledger) under the video's `id`, so
+   it goes out once.
+
+A video that was deleted in Buffer, or is not up yet, waits. One that the site
+refused, or that has no link a day later, is a failure, with the usual
+[alerts](#alerts). A post that has not gone out 14 days after its video was due
+is dropped. If a blog post or another video went out on a platform in the same
+run, the video waits for the next run there.
+
+Bluesky's card uses the video's title and picture from the bucket, because
+TikTok and Instagram do not reliably give theirs to a server. Threads and X build
+their own.
+
+**The Buffer key** is Secret Manager secret `social-buffer-api-key`. Recipe Cut
+saves it (**Share > Buffer settings > Turn on link posts**), with its expiry and
+the same CI access as `grant-ci-access.sh` gives. Buffer keys last up to a year;
+the weekly [token expiry](#token-expiry) check warns 14 days ahead. The key can
+also create posts, because Buffer's free plan allows one key and the app needs
+that; this job only reads with it.
 
 ### Cloud Scheduler
 
@@ -870,6 +928,7 @@ Platform credentials are looked up by `credentials.mjs` in this order:
 | `THREADS_ACCESS_TOKEN` | `social-threads-access-token` (stored by `pnpm social:threads-auth`, see [Threads](#threads)) |
 | `LINKEDIN_ACCESS_TOKEN` | `social-linkedin-access-token` (stored by `pnpm social:linkedin-auth`, see [LinkedIn](#linkedin)) |
 | `X_REFRESH_TOKEN` | `social-x-refresh-token` (stored by `pnpm social:x-auth`, see [X](#x)) |
+| `BUFFER_API_KEY` | `social-buffer-api-key` (saved by the Recipe Cut app, see [Videos](#videos)) |
 
 Every secret is named `social-<platform>-<what>`, so access can be granted per
 secret and they stand apart from the project's other secrets. A secret ending in

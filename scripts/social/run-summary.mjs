@@ -11,6 +11,8 @@ import { PLATFORMS } from './platforms.mjs';
 import { describeTime } from './schedule.mjs';
 
 const label = (p) => PLATFORMS[p]?.label ?? p;
+// A video's posts can link to different sites, so its link is per platform.
+const name = (p, o) => ((o.link ?? p.url) ? `[\`${p.slug}\`](${o.link ?? p.url})` : `\`${p.slug}\``);
 // Keep table cells on one line and free of table syntax.
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
 
@@ -45,9 +47,10 @@ export function renderSummary(run) {
     } else {
       for (const b of p.blockers ?? []) failed.push(`| \`${p.slug}\` | | not published: ${cell(b)} |`);
       for (const o of p.outcomes ?? []) {
-        if (o.status === 'published') published.push(`| [\`${p.slug}\`](${p.url}) | ${label(o.platform)} | ${o.url ?? o.id ?? ''} |`);
-        else if (o.status === 'would-publish') wouldPublish.push(`| [\`${p.slug}\`](${p.url}) | ${label(o.platform)} | ${when(o.at)} |`);
-        else if (o.status === 'scheduled') scheduled.push(`| [\`${p.slug}\`](${p.url}) | ${label(o.platform)} | ${when(o.at)} |`);
+        if (o.status === 'published') published.push(`| ${name(p, o)} | ${label(o.platform)} | ${o.url ?? o.id ?? ''} |`);
+        else if (o.status === 'would-publish') wouldPublish.push(`| ${name(p, o)} | ${label(o.platform)} | ${when(o.at)} |`);
+        else if (o.status === 'scheduled') scheduled.push(`| ${name(p, o)} | ${label(o.platform)} | ${when(o.at)} |`);
+        else if (o.status === 'waiting') waiting.push(`- \`${p.slug}\` on ${label(o.platform)}: ${cell(o.reason)}`);
         else if (o.status === 'failed') failed.push(`| \`${p.slug}\` | ${label(o.platform)} | ${cell(o.error)} |`);
         else if (o.status === 'unrecorded') {
           failed.push(

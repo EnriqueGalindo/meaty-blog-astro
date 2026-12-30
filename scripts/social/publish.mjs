@@ -299,7 +299,7 @@ export function oldestFirst(slugs, addedAt = {}) {
 
 /** The machine-readable result of a run, for --json: outcomes only, no text or previews. */
 export function toJson(run) {
-  const outcome = ({ platform, status, url, id, error, at }) => ({ platform, status, url, id, error, at });
+  const outcome = ({ platform, status, url, id, error, at, link, reason }) => ({ platform, status, url, id, error, at, ...(link ? { link } : {}), ...(reason ? { reason } : {}) });
   return {
     dryRun: run.dryRun,
     ok: run.ok,

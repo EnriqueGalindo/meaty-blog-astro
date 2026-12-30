@@ -28,6 +28,8 @@ export const CREDENTIALS = {
   LINKEDIN_ACCESS_TOKEN: 'social-linkedin-access-token',
   // OAuth 2.0 refresh token, replaced on use; stored by `pnpm social:x-auth` (SOCIAL-26).
   X_REFRESH_TOKEN: 'social-x-refresh-token',
+  // For looking up videos (videos.mjs); saved by the Recipe Cut app, up to a year.
+  BUFFER_API_KEY: 'social-buffer-api-key',
 };
 
 // Credentials outside CREDENTIALS (which CI's access check reads in full).
