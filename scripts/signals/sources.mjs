@@ -3,15 +3,12 @@
 // free. Each collector returns items in one shape:
 //   { source, title, url, published, excerpt, meta }
 // Ids and de-duplication are the store's job (./store.mjs).
+import { clip } from './text.mjs';
+
 const UA = 'meatyblog-signals/1.0 (+https://meaty.blog)';
-const EXCERPT = 300;
 
 export class SourceError extends Error {}
 
-const clip = (s, n = EXCERPT) => {
-  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
-  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
-};
 const iso = (d) => (d && !Number.isNaN(new Date(d).getTime()) ? new Date(d).toISOString() : null);
 
 async function get(url, { fetchImpl, headers = {}, as = 'json' }) {
