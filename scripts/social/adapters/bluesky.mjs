@@ -138,9 +138,9 @@ export function createBlueskyAdapter({
     return data;
   }
 
-  async function card(url) {
-    const { title, description, imageUrl } = await fetchLinkCard(url, { fetchImpl });
-    const original = await fetchImage(imageUrl, { fetchImpl });
+  async function card(url, given) {
+    const { title, description, imageUrl } = given ? { ...given, imageUrl: "the video's picture" } : await fetchLinkCard(url, { fetchImpl });
+    const original = given ? await given.image() : await fetchImage(imageUrl, { fetchImpl });
     const image = await fitImage(original, MAX_THUMB_BYTES);
     return { title, description, imageUrl, original, image };
   }
@@ -148,7 +148,7 @@ export function createBlueskyAdapter({
   return {
     platform: 'bluesky',
 
-    async publish({ text, url }) {
+    async publish({ text, url, card: given }) {
       const textBytes = new TextEncoder().encode(text).length;
       if (textBytes > MAX_TEXT_BYTES) {
         throw new BlueskyError(`text is ${textBytes} bytes; Bluesky allows ${MAX_TEXT_BYTES}`);
@@ -156,7 +156,7 @@ export function createBlueskyAdapter({
       const login = await credentials();
       // Build the card before logging in: a broken page or image fails here,
       // before anything touches the account.
-      const c = await card(url);
+      const c = await card(url, given);
 
       let session;
       try {
@@ -197,8 +197,8 @@ export function createBlueskyAdapter({
     // Dry run: everything a real post would use except the account. Reads the
     // page and image, and says where the app password would come from; never
     // logs in to Bluesky, so it works before credentials exist.
-    async preview({ text, url }) {
-      const c = await card(url);
+    async preview({ text, url, card: given }) {
+      const c = await card(url, given);
       const kb = (n) => (n < 1024 ? `${n} bytes` : `${Math.round(n / 1024)} KB`);
       const image = c.image.resized
         ? `${c.imageUrl} (${kb(c.original.bytes.length)}, resized to ${kb(c.image.bytes.length)} ${c.image.type})`

@@ -15,8 +15,11 @@
  * adapter's decision.
  *
  * `tag`: the draft's topic tag, for platforms that take one (Threads, SOCIAL-30).
+ * `card`: what a link card should show, for a link whose page cannot supply it
+ * (a video, ../videos.mjs). Adapters that build no card ignore it.
  *
- * @typedef {{ slug: string, text: string, url: string, tag?: string }} SocialPost
+ * @typedef {{ title: string, description: string, image: () => Promise<{ bytes: Buffer, type: string }> }} GivenCard
+ * @typedef {{ slug: string, text: string, url: string, tag?: string, card?: GivenCard }} SocialPost
  */
 
 /**

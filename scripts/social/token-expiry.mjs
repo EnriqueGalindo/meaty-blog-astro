@@ -58,7 +58,7 @@ export function parseExpiry(value) {
 /** social-linkedin-access-token -> LinkedIn */
 export function platformOf(secretId) {
   const key = secretId.replace(/^social-/, '').split('-')[0];
-  return PLATFORMS[key]?.label ?? (key === 'github' ? 'GitHub' : key);
+  return PLATFORMS[key]?.label ?? ({ github: 'GitHub', buffer: 'Buffer' }[key] ?? key);
 }
 
 const day = (d) => d.toISOString().slice(0, 10);
@@ -124,7 +124,11 @@ export function issueContent(f) {
     ? `The ${f.platform} token in Secret Manager secret \`${f.secretId}\` **expired on ${when}**. Posts to ${f.platform} fail until it is renewed.`
     : `The ${f.platform} token in Secret Manager secret \`${f.secretId}\` **expires on ${when}**, in ${f.daysLeft} day${f.daysLeft === 1 ? '' : 's'}.`;
   const own = RENEW_COMMANDS[f.secretId];
-  const steps = own
+  const steps = f.secretId === CREDENTIALS.BUFFER_API_KEY
+    ? [
+        '**To renew**, make a new key in [Buffer](https://publish.buffer.com/settings/api), and paste it in Recipe Cut under **Share > Buffer settings**. Then set its expiry date and click **Update the key** there, so this job gets it too.',
+      ]
+    : own
     ? [
         `**To renew**, follow the ${f.platform} [renewal steps](${own.docs}): get a new token, then run`,
         '',

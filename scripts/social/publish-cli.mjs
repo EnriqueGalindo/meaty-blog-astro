@@ -4,8 +4,8 @@
 // With a slug, publishes that post's approved draft to every platform that has
 // an adapter and has not had it yet, and records each in the ledger. With
 // --pending, does that for every post that is due: approved, live, and missing
-// from some platform, oldest draft first, at most PENDING_CAP per run. Both are
-// safe to repeat. With --dry-run nothing is published or recorded. The logic
+// from some platform, oldest draft first, at most PENDING_CAP per run, and then
+// for every video that is due (./videos.mjs). Both are safe to repeat. With --dry-run nothing is published or recorded. The logic
 // lives in ./publish.mjs; this file wires in the real draft loader, ledger and
 // adapters, and prints the result.
 //
@@ -22,6 +22,7 @@ import { ADAPTERS } from './adapters/index.mjs';
 import { PLATFORMS, measureText } from './platforms.mjs';
 import { describeTime } from './schedule.mjs';
 import { publish, publishPending, oldestFirst, toJson, PENDING_CAP } from './publish.mjs';
+import { bufferLookUp, publishVideos, videoStore } from './videos.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const USAGE = [
@@ -75,13 +76,16 @@ function printOutcomes(result, pad = '  ') {
       case 'scheduled':
         console.log(`${pad}${label}: scheduled for ${describeTime(new Date(o.at))}`);
         break;
+      case 'waiting':
+        console.log(`${pad}${label}: waiting — ${o.reason}`);
+        break;
       case 'would-publish':
         console.log(
           `${pad}${label}: would publish ${o.at && new Date(o.at) > new Date(Date.now() + 60000) ? `at ${describeTime(new Date(o.at))}` : 'now'} ` +
             `(${measureText(o.platform, o.text)}/${limit} ${PLATFORMS[o.platform]?.unit ?? 'characters'})`
         );
         console.log(indent(o.text, `${pad}    | `));
-        console.log(`${pad}    link: ${result.url}`);
+        console.log(`${pad}    link: ${o.link ?? result.url}`);
         for (const [k, v] of Object.entries(o.preview ?? {})) console.log(`${pad}    ${k}: ${v}`);
         break;
       case 'failed':
@@ -132,8 +136,17 @@ if (pending) {
   const slugsInOrder = oldestFirst(await listDraftSlugs(), draftAddedAt());
   const run = await publishPending({ slugs: slugsInOrder, dryRun, cap: PENDING_CAP, ...deps });
 
+  // Videos come second and on their own: a problem there never holds back a blog post.
+  const taken = run.posts.flatMap((p) => p.result?.outcomes ?? []).filter((o) => o.status === 'published' || o.status === 'unrecorded').map((o) => o.platform);
+  try {
+    run.posts.push(...(await publishVideos({ store: videoStore(), lookUp: bufferLookUp(), adapters: ADAPTERS, ledger: deps.ledger, dryRun, taken })));
+  } catch (e) {
+    run.posts.push({ slug: 'videos', state: 'failed', error: `could not list the videos: ${e.message}` });
+  }
+  run.ok = run.posts.every((p) => p.state !== 'invalid' && p.state !== 'failed' && (p.result?.ok ?? true));
+
   console.log(`social:publish --pending${dryRun ? ' (dry run — nothing is published or recorded)' : ''}`);
-  if (run.posts.length === 0) console.log('  no drafts in social/');
+  if (run.posts.length === 0) console.log('  no drafts in social/ and no videos');
   const counts = {};
   for (const p of run.posts) {
     counts[p.state] = (counts[p.state] ?? 0) + 1;
@@ -151,7 +164,7 @@ if (pending) {
         console.error(`  ${p.slug}: FAILED — ${p.error}`);
         break;
       default: // published / would-publish
-        console.log(`  ${p.slug}: ${dryRun ? 'would publish' : 'publishing'} — ${p.result.url}`);
+        console.log(`  ${p.slug}: ${dryRun ? 'would publish' : 'publishing'}${p.result.url ? ` — ${p.result.url}` : ''}`);
         printOutcomes(p.result, '    ');
         for (const b of p.result.blockers) console.error(`    not published: ${b}`);
     }

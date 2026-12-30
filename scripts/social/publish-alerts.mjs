@@ -58,7 +58,7 @@ export function observe(run, { runError } = {}) {
     if (p.state === 'up-to-date') settled.add(p.slug);
     for (const o of p.outcomes ?? []) {
       const key = `post:${p.slug}:${o.platform}`;
-      const base = { slug: p.slug, platform: o.platform, postUrl: p.url };
+      const base = { slug: p.slug, platform: o.platform, postUrl: o.link ?? p.url };
       if (o.status === 'published' || o.status === 'already-published') {
         results.set(key, { ...base, ok: true, url: o.url ?? o.id });
       } else if (o.status === 'failed') {
