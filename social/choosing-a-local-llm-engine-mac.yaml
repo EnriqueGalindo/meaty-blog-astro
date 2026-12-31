@@ -1,0 +1,41 @@
+# Social draft for /posts/choosing-a-local-llm-engine-mac/ (format: scripts/social/README.md).
+# Written by `pnpm social:draft` on 2026-12-31; review and edit, then set approved: true.
+approved: true
+
+platforms:
+  bluesky:
+    text: |
+      I benchmarked five local LLM engines on a Mac Studio. The mainstream ones (mlx-lm and llama.cpp) were 4x to 7.5x faster than every trellis fork.
+
+      Full numbers and tradeoffs below.
+
+      #LocalLLM
+
+  threads:
+    text: |
+      Trellis LLM engines tank on speed on a Mac.
+
+      I ran five local LLM engines head to head on a 256 GB Mac Studio. mlx-lm and llama.cpp finished in about two minutes; the trellis forks took 7 to 14 minutes.
+
+      Full breakdown and charts on the blog.
+    tag: "Local LLMs"
+
+  x:
+    text: |
+      Benchmarked 5 local LLM engines on a 256 GB Mac Studio.
+
+      mlx-lm and llama.cpp finished in ~2 minutes. The trellis forks took 7 to 14 minutes.
+
+  linkedin:
+    text: |
+      Are niche local LLM engines worth the tradeoff on a Mac?
+
+      I benchmarked five Apple Silicon engines across 17 model files on a 256 GB Mac Studio to find out.
+
+      The gap wasn't close: mlx-lm and llama.cpp finished long-context prompts in about two minutes, while every trellis fork took 7 to 14 minutes (4x to 7.5x slower). Even quality per bit and day-one model support went to the mainstream stacks.
+
+      Between the two winners, it's a real tradeoff between speed and memory: mlx-lm is slightly faster and easier to hack on in Python; llama.cpp uses 10 to 13 GiB less RAM and supports more models out of the box.
+
+      Caveat: this is one 27B dense model on an M3 Ultra, and I contribute to MLXL3 (one of the forks tested).
+
+      Full benchmarks, charts, and raw data are linked below.
