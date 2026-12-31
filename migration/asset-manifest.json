@@ -506,5 +506,61 @@
     ],
     "demoRefsOnly": [],
     "status": "referenced"
+  },
+  {
+    "id": "choosing-a-local-llm-engine-mac-hero",
+    "filename": "choosing-a-local-llm-engine-mac-hero.png",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — OG hero",
+    "description": "",
+    "alt": "Bar chart comparing 32k prompt plus 1k reply times on M3 Ultra: mlx-lm 112.8s and llama.cpp 119.4s vs nari-llama.cpp 454.4s, ik_llama.cpp 607.9s, and MLXL3 676.5s.",
+    "contentType": "image/png",
+    "bytes": 64618,
+    "referencedBy": [
+      "hero:Trellis LLM engines tank on speed: up to 7.5x slower on Mac"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "choosing-a-local-llm-engine-mac-fig1",
+    "filename": "choosing-a-local-llm-engine-mac-fig1.png",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — choosing a local llm engine mac fig1",
+    "description": "",
+    "alt": "Horizontal bar chart comparing modeled 32k-prompt plus 1k-reply agent request times across 17 rows and five engines on M3 Ultra: mlx-lm and llama.cpp finish in 105 to 133 seconds, while nari-llama.cpp, ik_llama.cpp, and MLXL3 take 454 to 851 seconds.",
+    "contentType": "image/png",
+    "bytes": 140280,
+    "referencedBy": [
+      "blogPost:Trellis LLM engines tank on speed: up to 7.5x slower on Mac"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "choosing-a-local-llm-engine-mac-fig2",
+    "filename": "choosing-a-local-llm-engine-mac-fig2.png",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — choosing a local llm engine mac fig2",
+    "description": "",
+    "alt": "Three panels comparing mlx-lm and llama.cpp across whole-text bits per weight on M3 Ultra: mlx-lm leads 32k prefill at every point, llama.cpp slightly leads decode at matched points and uses 10 to 13 GiB less peak RAM at 40,960 context.",
+    "contentType": "image/png",
+    "bytes": 93711,
+    "referencedBy": [
+      "blogPost:Trellis LLM engines tank on speed: up to 7.5x slower on Mac"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "choosing-a-local-llm-engine-mac-fig3",
+    "filename": "choosing-a-local-llm-engine-mac-fig3.png",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — choosing a local llm engine mac fig3",
+    "description": "",
+    "alt": "Two panels comparing MLXL3 on EXL3 2 to 6 bpw against llama.cpp GGUF across file size on M3 Ultra. MLXL3 flatlines around 47 to 51 tok/s prefill and 21 to 23 tok/s decode regardless of file size.",
+    "contentType": "image/png",
+    "bytes": 64334,
+    "referencedBy": [
+      "blogPost:Trellis LLM engines tank on speed: up to 7.5x slower on Mac"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
   }
 ]
