@@ -1,0 +1,42 @@
+# Social draft for /posts/prefix-caching-local-llm-engines-mac/ (format: scripts/social/README.md).
+# Written by `pnpm social:draft` on 2027-01-02; simplified for headliner readability.
+approved: true
+
+platforms:
+  bluesky:
+    text: |
+      A reader asked if my Mac LLM rankings change once prompt caching kicks in.
+
+      On straight chats, mlx-lm and llama.cpp stay tied. The second your agent branches or reuses old context, llama.cpp answers in ~2s while mlx-lm takes ~75s.
+
+      Full breakdown below. #LocalLLM
+
+  threads:
+    text: |
+      llama.cpp just crushed mlx-lm by 43x on real Mac agent work.
+
+      On straight chats, they are basically tied. The moment an agent branches back or reuses earlier context, llama.cpp answers in about 2 seconds. mlx-lm starts over and takes about 75 seconds.
+
+      One flag also cuts mlx-lm's RAM usage by 13 GiB for free. Full breakdown and charts on the blog.
+    tag: "Local LLMs"
+
+  x:
+    text: |
+      On straight Mac chats, mlx-lm and llama.cpp are basically tied.
+
+      The moment an agent branches or reuses earlier context: llama.cpp takes ~2s. mlx-lm takes ~75s.
+
+      Full breakdown and charts below.
+
+  linkedin:
+    text: |
+      A reader asked a great follow-up to my last Mac LLM benchmark: what happens once prompt caching kicks in?
+
+      I went back to the 256 GB Mac Studio and ran multi-turn agent tests across all five engines. The tie didn't survive.
+
+      - On straight back-and-forth chats, mlx-lm and llama.cpp stayed almost identical (within 3.5%).
+      - The moment an agent branched back or reused earlier context, llama.cpp answered in ~2 seconds while mlx-lm started over and took ~75 seconds (35x to 43x slower).
+      - One hidden flag cuts mlx-lm's peak RAM by 13 GiB with zero speed loss.
+      - Meanwhile, MLXL3 missed every single turn because of three bugs (filed upstream).
+
+      Full numbers, charts, and raw data are linked below.
