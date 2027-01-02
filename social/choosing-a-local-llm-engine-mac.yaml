@@ -19,12 +19,14 @@ platforms:
 
       Full breakdown and charts on the blog.
     tag: "Local LLMs"
+    not_before: "2027-01-02T11:00:00-05:00"
 
   x:
     text: |
       Benchmarked 5 local LLM engines on a 256 GB Mac Studio.
 
       mlx-lm and llama.cpp finished in ~2 minutes. The trellis forks took 7 to 14 minutes.
+    not_before: "2027-01-02T09:30:00-05:00"
 
   linkedin:
     text: |
