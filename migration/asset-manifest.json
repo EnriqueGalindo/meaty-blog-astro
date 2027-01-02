@@ -328,7 +328,7 @@
   {
     "id": "dashboards-dont-get-gold-tables-hero",
     "filename": "dashboards-dont-get-gold-tables-hero.png",
-    "title": "Dashboards Don't Get Gold Tables — OG hero",
+    "title": "Dashboards Don't Get Gold Tables \u2014 OG hero",
     "description": "",
     "alt": "Medallion architecture layers with the gold layer highlighted above silver and bronze",
     "contentType": "image/png",
@@ -342,7 +342,7 @@
   {
     "id": "gold-views-with-dbt-hero",
     "filename": "gold-views-with-dbt-hero.png",
-    "title": "How I Build Gold Views with dbt — OG hero",
+    "title": "How I Build Gold Views with dbt \u2014 OG hero",
     "description": "",
     "alt": "A silver source feeding a gold view in dbt, with a passing grain test",
     "contentType": "image/png",
@@ -356,7 +356,7 @@
   {
     "id": "jima-2-bit-models-16gb-mac-hero",
     "filename": "jima-2-bit-models-16gb-mac-hero.png",
-    "title": "Jima: Two 2-Bit Models for a 16 GB Mac — OG hero",
+    "title": "Jima: Two 2-Bit Models for a 16 GB Mac \u2014 OG hero",
     "description": "",
     "alt": "Qwen3.8-27B at 2.00 bits per weight and 10.04 GiB becoming Jima-27B at 8.86 GiB, which passes 144 of 168 AppWorld tasks",
     "contentType": "image/png",
@@ -370,7 +370,7 @@
   {
     "id": "trellis-quantization-2-3-bits-hero",
     "filename": "trellis-quantization-2-3-bits-hero.png",
-    "title": "Is trellis quantization best at 2 to 3 bits? — OG hero",
+    "title": "Is trellis quantization best at 2 to 3 bits? \u2014 OG hero",
     "description": "",
     "alt": "The trellis edge in bits per weight at four quality levels: near zero or negative on WikiText, +0.14 rising to about +0.5 on chat text",
     "contentType": "image/png",
@@ -384,7 +384,7 @@
   {
     "id": "trellis-quantization-2-3-bits-fig1",
     "filename": "trellis-quantization-2-3-bits-fig1.png",
-    "title": "Is trellis quantization best at 2 to 3 bits? — figure 1",
+    "title": "Is trellis quantization best at 2 to 3 bits? \u2014 figure 1",
     "description": "",
     "alt": "Two panels of quality against size for 40 files in eleven formats, WikiText above and chat text below. Trellis formats are solid lines, the others dashed. On WikiText the lowest curves at each size are codebook formats; on chat they are trellis formats.",
     "contentType": "image/png",
@@ -398,7 +398,7 @@
   {
     "id": "trellis-quantization-2-3-bits-fig2",
     "filename": "trellis-quantization-2-3-bits-fig2.png",
-    "title": "Is trellis quantization best at 2 to 3 bits? — figure 2",
+    "title": "Is trellis quantization best at 2 to 3 bits? \u2014 figure 2",
     "description": "",
     "alt": "The trellis edge in bits per weight at four quality levels. On WikiText it is -0.03 and -0.05 at 2.69 and 2.76 bits, then -0.36 and -0.22 at 3.77 and 4.56 bits. On chat text it is +0.14, +0.14, +0.53 and +0.51.",
     "contentType": "image/png",
@@ -412,7 +412,7 @@
   {
     "id": "trellis-quantization-2-3-bits-fig3",
     "filename": "trellis-quantization-2-3-bits-fig3.png",
-    "title": "Is trellis quantization best at 2 to 3 bits? — figure 3",
+    "title": "Is trellis quantization best at 2 to 3 bits? \u2014 figure 3",
     "description": "",
     "alt": "ik_llama.cpp's trellis KT files against its KS files. The KT files need 0.03 to 0.17 fewer bits per weight at 2.6 and 3.4 bits, and about the same at 4.3 bits.",
     "contentType": "image/png",
@@ -426,7 +426,7 @@
   {
     "id": "nobody-decided-to-spend-that-hero",
     "filename": "nobody-decided-to-spend-that-hero.png",
-    "title": "Nobody Decided to Spend That: Databricks FinOps and Governance Hub — OG hero",
+    "title": "Nobody Decided to Spend That: Databricks FinOps and Governance Hub \u2014 OG hero",
     "description": "",
     "alt": "Three switches: two turned off, and the one left on labeled OWNED",
     "contentType": "image/png",
@@ -440,7 +440,7 @@
   {
     "id": "3d-scan-isnt-ready-to-print-hero",
     "filename": "3d-scan-isnt-ready-to-print-hero.png",
-    "title": "Your 3D Scan Isn't Ready to Print — OG hero",
+    "title": "Your 3D Scan Isn't Ready to Print \u2014 OG hero",
     "description": "",
     "alt": "A painted Santa mug next to a gray 3D model of the same mug",
     "contentType": "image/png",
@@ -454,7 +454,7 @@
   {
     "id": "santa-mug-photo-and-model",
     "filename": "santa-mug-photo-and-model.jpg",
-    "title": "Your 3D Scan Isn't Ready to Print — santa mug photo and model",
+    "title": "Your 3D Scan Isn't Ready to Print \u2014 santa mug photo and model",
     "description": "",
     "alt": "A painted Santa mug from the front and side, next to the gray 3D model the app made of it",
     "contentType": "image/jpeg",
@@ -468,7 +468,7 @@
   {
     "id": "battery-scan-and-rebuilt",
     "filename": "battery-scan-and-rebuilt.jpg",
-    "title": "Your 3D Scan Isn't Ready to Print — battery scan and rebuilt",
+    "title": "Your 3D Scan Isn't Ready to Print \u2014 battery scan and rebuilt",
     "description": "",
     "alt": "Two views of a lumpy raw scan of a battery pack above the same two views of the rebuilt version with flat faces and crisp edges",
     "contentType": "image/jpeg",
@@ -482,7 +482,7 @@
   {
     "id": "scooter-santa-steps",
     "filename": "scooter-santa-steps.jpg",
-    "title": "Your 3D Scan Isn't Ready to Print — scooter santa steps",
+    "title": "Your 3D Scan Isn't Ready to Print \u2014 scooter santa steps",
     "description": "",
     "alt": "A Santa riding a scooter, shown as photos, as a raw scan with almost no face, and as a finished model with a face, beard, and folds in the coat",
     "contentType": "image/jpeg",
@@ -496,7 +496,7 @@
   {
     "id": "claw-clip-scan-and-rebuilt",
     "filename": "claw-clip-scan-and-rebuilt.jpg",
-    "title": "Your 3D Scan Isn't Ready to Print — claw clip scan and rebuilt",
+    "title": "Your 3D Scan Isn't Ready to Print \u2014 claw clip scan and rebuilt",
     "description": "",
     "alt": "Two views of a raw scan of a claw clip, with melted-looking teeth, above the same two views of the rebuilt version, with separate but blocky teeth",
     "contentType": "image/jpeg",
@@ -510,7 +510,7 @@
   {
     "id": "choosing-a-local-llm-engine-mac-hero",
     "filename": "choosing-a-local-llm-engine-mac-hero.png",
-    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — OG hero",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac \u2014 OG hero",
     "description": "",
     "alt": "Bar chart comparing 32k prompt plus 1k reply times on M3 Ultra: mlx-lm 112.8s and llama.cpp 119.4s vs nari-llama.cpp 454.4s, ik_llama.cpp 607.9s, and MLXL3 676.5s.",
     "contentType": "image/png",
@@ -524,7 +524,7 @@
   {
     "id": "choosing-a-local-llm-engine-mac-fig1",
     "filename": "choosing-a-local-llm-engine-mac-fig1.png",
-    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — choosing a local llm engine mac fig1",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac \u2014 choosing a local llm engine mac fig1",
     "description": "",
     "alt": "Horizontal bar chart comparing modeled 32k-prompt plus 1k-reply agent request times across 17 rows and five engines on M3 Ultra: mlx-lm and llama.cpp finish in 105 to 133 seconds, while nari-llama.cpp, ik_llama.cpp, and MLXL3 take 454 to 851 seconds.",
     "contentType": "image/png",
@@ -538,7 +538,7 @@
   {
     "id": "choosing-a-local-llm-engine-mac-fig2",
     "filename": "choosing-a-local-llm-engine-mac-fig2.png",
-    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — choosing a local llm engine mac fig2",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac \u2014 choosing a local llm engine mac fig2",
     "description": "",
     "alt": "Three panels comparing mlx-lm and llama.cpp across whole-text bits per weight on M3 Ultra: mlx-lm leads 32k prefill at every point, llama.cpp slightly leads decode at matched points and uses 10 to 13 GiB less peak RAM at 40,960 context.",
     "contentType": "image/png",
@@ -552,13 +552,55 @@
   {
     "id": "choosing-a-local-llm-engine-mac-fig3",
     "filename": "choosing-a-local-llm-engine-mac-fig3.png",
-    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac — choosing a local llm engine mac fig3",
+    "title": "Trellis LLM engines tank on speed: up to 7.5x slower on Mac \u2014 choosing a local llm engine mac fig3",
     "description": "",
     "alt": "Two panels comparing MLXL3 on EXL3 2 to 6 bpw against llama.cpp GGUF across file size on M3 Ultra. MLXL3 flatlines around 47 to 51 tok/s prefill and 21 to 23 tok/s decode regardless of file size.",
     "contentType": "image/png",
     "bytes": 64334,
     "referencedBy": [
       "blogPost:Trellis LLM engines tank on speed: up to 7.5x slower on Mac"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "prefix-caching-local-llm-engines-mac-hero",
+    "filename": "prefix-caching-local-llm-engines-mac-hero.png",
+    "title": "llama.cpp just crushed mlx-lm by 43x on real Mac agent work: OG hero",
+    "description": "",
+    "alt": "Bar chart comparing branch and shared-prefix turn latency on M3 Ultra: llama.cpp 1.74s and 2.19s vs mlx-lm 74.8s and 77.4s.",
+    "contentType": "image/png",
+    "bytes": 71537,
+    "referencedBy": [
+      "hero:llama.cpp just crushed mlx-lm by 43x on real Mac agent work"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "prefix-caching-local-llm-engines-mac-fig1",
+    "filename": "prefix-caching-local-llm-engines-mac-fig1.png",
+    "title": "llama.cpp just crushed mlx-lm by 43x on real Mac agent work: prefix caching fig1",
+    "description": "",
+    "alt": "Grouped horizontal bar chart on log scale comparing warm linear (T2), branch after eviction (T7), and shared-prefix after eviction (T8) TTFT across five engines and six quantized builds of Qwen3.8-27B on M3 Ultra.",
+    "contentType": "image/png",
+    "bytes": 115883,
+    "referencedBy": [
+      "blogPost:llama.cpp just crushed mlx-lm by 43x on real Mac agent work"
+    ],
+    "demoRefsOnly": [],
+    "status": "referenced"
+  },
+  {
+    "id": "prefix-caching-local-llm-engines-mac-fig2",
+    "filename": "prefix-caching-local-llm-engines-mac-fig2.png",
+    "title": "llama.cpp just crushed mlx-lm by 43x on real Mac agent work: prefix caching fig2",
+    "description": "",
+    "alt": "Horizontal bar chart comparing peak unified memory across the 8-turn session on M3 Ultra: mlx-4bit default 49.40 GiB, mlx-4bit 8 GiB cap 36.12 GiB, ik-IQ3_KS 27.25 GiB, gguf-IQ3_XXS 21.37 GiB, gsq-IQ3_S 21.09 GiB, nariq-3.0 19.84 GiB, exl3-3.00 16.06 GiB.",
+    "contentType": "image/png",
+    "bytes": 88415,
+    "referencedBy": [
+      "blogPost:llama.cpp just crushed mlx-lm by 43x on real Mac agent work"
     ],
     "demoRefsOnly": [],
     "status": "referenced"
